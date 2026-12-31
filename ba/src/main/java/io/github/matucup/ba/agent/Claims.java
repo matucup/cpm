@@ -12,6 +12,7 @@ import io.github.matucup.ba.table.Role.Period;
 import io.github.matucup.ba.table.Row;
 import io.github.matucup.ba.table.Table;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -61,23 +62,32 @@ public final class Claims {
     return !totals(doc).isEmpty();
   }
 
-  /** Membandingkan setiap pernyataan dengan total progres di semua lampiran. Kosong bila lampirannya tidak punya total progres. */
+  /**
+   * Membandingkan setiap pernyataan dengan total progres di semua lampiran. Kosong bila lampirannya tidak punya total
+   * progres.
+   */
   public static List<Result> compare(Document doc) {
     List<Total> totals = totals(doc);
     List<Result> out = new ArrayList<>();
     if (totals.isEmpty()) return out;
     for (Document.Claim c : doc.claims) {
-      Num said = Numbers.parse(c.percent(), c.percent().indexOf(',') >= 0 ? NumberStyle.COMMA : NumberStyle.DOT);
+      NumberStyle style = c.percent().indexOf('.') >= 0 ? NumberStyle.DOT : NumberStyle.COMMA;
+      Num said = Numbers.parse(c.percent(), style);
       if (said == null) continue;
       Total same = totals.stream().filter(t -> close(said, t.value)).findFirst().orElse(null);
       String where = "Surat di halaman " + c.page() + " menyebut " + c.percent() + "%, ";
       if (same != null) {
-        out.add(new Result(c.page(), c.text(), c.percent(), same.expected.isEmpty(), where + "sama dengan total di lampiran halaman " + same.page
-            + (same.expected.isEmpty() ? "." : ", tetapi total itu sendiri tidak cocok: menurut hitungan seharusnya " + same.expected + ".")));
+        boolean right = same.expected.isEmpty();
+        String verdict = right ? "."
+            : ", tetapi total itu sendiri tidak cocok: menurut hitungan seharusnya " + same.expected + ".";
+        out.add(new Result(c.page(), c.text(), c.percent(), right,
+            where + "sama dengan total di lampiran halaman " + same.page + verdict));
       } else {
-        Total nearest = totals.stream().min(java.util.Comparator.comparingDouble(t -> Math.abs(t.value.toDouble() - said.toDouble()))).orElseThrow();
-        out.add(new Result(c.page(), c.text(), c.percent(), false, where + "sedangkan total progres di lampiran halaman " + nearest.page + " adalah "
-            + Numbers.format(nearest.value.value(), nearest.value.decimals(), c.percent().indexOf('.') >= 0 ? NumberStyle.DOT : NumberStyle.COMMA) + "%."));
+        Total nearest = totals.stream()
+            .min(Comparator.comparingDouble(t -> Math.abs(t.value.toDouble() - said.toDouble()))).orElseThrow();
+        String total = Numbers.format(nearest.value.value(), nearest.value.decimals(), style);
+        out.add(new Result(c.page(), c.text(), c.percent(), false,
+            where + "sedangkan total progres di lampiran halaman " + nearest.page + " adalah " + total + "%."));
       }
     }
     return out;
@@ -91,10 +101,12 @@ public final class Claims {
     List<Total> out = new ArrayList<>();
     for (Column c : t.columns) {
       Role r = c.role;
-      if (r.measure() != Measure.PROGRESS || r.period() == Period.PLAN || r.period() == Period.DEVIATION || r.period() == Period.REMAINING) continue;
+      if (r.measure() != Measure.PROGRESS || r.period() == Period.PLAN || r.period() == Period.DEVIATION
+          || r.period() == Period.REMAINING) continue;
       for (Row row : t.rows) {
         if (row.kind != Row.Kind.TOTAL || row.number(c.index) == null) continue;
-        String expected = audit.findings().stream().filter(f -> f.kind() == Finding.Kind.WRONG && f.row() == row.index && f.column() == c.index)
+        String expected = audit.findings().stream()
+            .filter(f -> f.kind() == Finding.Kind.WRONG && f.row() == row.index && f.column() == c.index)
             .map(Finding::expected).findFirst().orElse("");
         out.add(new Total(row.page, row.number(c.index), expected));
       }

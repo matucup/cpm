@@ -54,7 +54,8 @@ public record Glyph(String text, double x, double y, double width, double size) 
         bottom = Math.max(bottom, g.y + g.size * 0.2);
       }
       String t = text.toString().replaceAll("\\s+", " ").strip();
-      if (!t.isEmpty()) out.add(new Line(t, new Box((int) row.get(0).x, (int) top, (int) Math.ceil(x1), (int) Math.ceil(bottom))));
+      if (!t.isEmpty()) out.add(new Line(t,
+          new Box((int) row.get(0).x, (int) top, (int) Math.ceil(x1), (int) Math.ceil(bottom))));
     }
     return out;
   }

@@ -18,8 +18,9 @@ import java.util.Map;
 import java.util.function.UnaryOperator;
 
 /**
- * Pengganti Qwen untuk uji. Ia mengenali potongan gambar yang dikirim aplikasi, lalu menjawab dengan isi yang sebenarnya, kecuali bila
- * diminta salah baca. Dengan begitu alur baca, periksa, dan baca ulang bisa diuji utuh tanpa model sungguhan.
+ * Pengganti Qwen untuk uji. Ia mengenali potongan gambar yang dikirim aplikasi, lalu menjawab dengan isi yang
+ * sebenarnya, kecuali bila diminta salah baca. Dengan begitu alur baca, periksa, dan baca ulang bisa diuji utuh tanpa
+ * model sungguhan.
  */
 public final class FakeQwen implements Vision {
   private static final double[] ZOOMS = {1, 1.6, 2.3};
@@ -99,7 +100,8 @@ public final class FakeQwen implements Vision {
           if (row.isEmpty() || grid.slots.get(row.get(0)).c0() != from) continue;
           Gray p = reader.picture(grid, row);
           if (!at(image, p, 64, y)) continue;
-          out.append("B").append(++n).append(": ").append(String.join(" | ", row.stream().map(i -> read(i, 1)).toList())).append('\n');
+          out.append("B").append(++n).append(": ")
+              .append(String.join(" | ", row.stream().map(i -> read(i, 1)).toList())).append('\n');
           y += Math.max(p.h, 26);
           found = true;
         }
@@ -141,7 +143,8 @@ public final class FakeQwen implements Vision {
 
   private static boolean at(Gray image, Gray piece, int x, int y) {
     if (x + piece.w > image.w || y + piece.h > image.h) return false;
-    for (int r = 0; r < piece.h; r++) for (int c = 0; c < piece.w; c++) if (image.at(x + c, y + r) != piece.at(c, r)) return false;
+    for (int r = 0; r < piece.h; r++) for (int c = 0; c < piece.w; c++) if (image.at(x + c, y + r) != piece.at(c,
+        r)) return false;
     return new Box(0, 0, piece.w, piece.h).width() > 0;
   }
 }

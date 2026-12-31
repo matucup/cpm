@@ -4,7 +4,7 @@ on:
   push:
     branches: ['**']
     tags: ['v*']
-    paths-ignore: ['jadwal/**', '**.md', 'docs/**']
+    paths-ignore: ['jadwal/**', '**.md', 'docs/**', 'ba/**', '.github/workflows/ba.yml']
   workflow_dispatch:
 
 permissions:

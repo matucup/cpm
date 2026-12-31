@@ -25,19 +25,28 @@ import java.util.stream.Collectors;
 /**
  * Hasil pemeriksaan satu dokumen, siap ditampilkan atau disimpan.
  *
- * @param evidence potongan gambar di sekitar sel yang bermasalah (kunci "tabel:baris:kolom"), hanya untuk laporan mandiri
+ * @param evidence potongan gambar di sekitar sel yang bermasalah (kunci "tabel:baris:kolom"), hanya untuk laporan
+ *     mandiri
  */
-public record Report(String version, String generatedAt, String file, String model, List<PageView> pages, List<TableView> tables,
+public record Report(String version, String generatedAt, String file, String model, List<PageView> pages,
+    List<TableView> tables,
     List<Claims.Result> claims, List<String> notes, Map<String, String> evidence) {
 
-  public record PageView(int number, boolean scanned, int width, int height, int tables, int cells, Page.State state, String note) {}
+  public record PageView(int number, boolean scanned, int width, int height, int tables, int cells, Page.State state,
+      String note) {}
 
-  /** @param blind banyaknya angka hasil baca Qwen yang tidak ikut rumus mana pun, sehingga salah bacanya tidak akan ketahuan */
-  public record TableView(int id, String title, List<Integer> pages, boolean scanned, String decimal, List<List<Table.Heading>> header,
-      List<ColumnView> columns, List<RowView> rows, int checked, int matched, int blind, List<Finding> findings, List<Audit.RuleResult> rules,
+  /**
+   * @param blind banyaknya angka hasil baca Qwen yang tidak ikut rumus mana pun, sehingga salah bacanya tidak akan
+   * ketahuan
+   */
+  public record TableView(int id, String title, List<Integer> pages, boolean scanned, String decimal,
+      List<List<Table.Heading>> header,
+      List<ColumnView> columns, List<RowView> rows, int checked, int matched, int blind, List<Finding> findings,
+      List<Audit.RuleResult> rules,
       List<String> notes) {}
 
-  public record ColumnView(String title, boolean numeric, Role role, String roleText, boolean pinned) {}
+  public record ColumnView(String title, boolean numeric, Role role, String roleText, String roleBrief,
+      boolean pinned) {}
 
   public record RowView(int page, Row.Kind kind, int level, String name, List<CellView> cells) {}
 
@@ -46,7 +55,8 @@ public record Report(String version, String generatedAt, String file, String mod
    * @param other hasil baca lain yang berbeda, atau null
    * @param blind angka hasil baca Qwen yang tidak ikut rumus mana pun
    */
-  public record CellView(String text, int span, Cell.Source source, boolean number, String other, int readings, boolean blind, int[] box) {}
+  public record CellView(String text, int span, Cell.Source source, boolean number, String other, int readings,
+      boolean blind, int[] box) {}
 
   private static final int MAX_EVIDENCE = 60;
 
@@ -61,7 +71,8 @@ public record Report(String version, String generatedAt, String file, String mod
           .map(p -> new PageView(p.number, p.scanned, p.width, p.height, p.tables, p.cells, p.state, p.note)).toList();
       List<TableView> tables = new ArrayList<>();
       for (int i = 0; i < doc.tables().size(); i++) tables.add(view(doc.tables().get(i), doc.audits().get(i)));
-      return new Report(Version.VALUE, LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS).toString(), doc.name, doc.model, pages, tables,
+      return new Report(Version.VALUE, LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS).toString(), doc.name,
+          pages.stream().anyMatch(PageView::scanned) ? doc.model : "", pages, tables,
           Claims.compare(doc), List.copyOf(doc.notes), standalone ? evidence(doc) : Map.of());
     }
   }
@@ -82,18 +93,20 @@ public record Report(String version, String generatedAt, String file, String mod
       rows.add(new RowView(r.page, r.kind, r.level, r.name(), cells));
     }
     List<Integer> pages = t.rows.stream().map(r -> r.page).distinct().toList();
-    return new TableView(t.id, t.title, pages, t.scanned(), t.style == NumberStyle.COMMA ? "," : ".", t.header, columns, rows, a.checked(), a.matched(),
+    return new TableView(t.id, t.title, pages, t.scanned(), t.style == NumberStyle.COMMA ? "," : ".", t.header, columns,
+        rows, a.checked(), a.matched(),
         blind, a.findings(), a.rules(), a.notes());
   }
 
   private static ColumnView column(Table t, Column c) {
-    return new ColumnView(c.title(), t.numeric(c.index), c.role, c.role.text(), c.pinned);
+    return new ColumnView(c.title(), t.numeric(c.index), c.role, c.role.text(), c.role.brief(), c.pinned);
   }
 
   private static CellView cell(Cell c, boolean blind) {
     if (c == null) return null;
     Box b = c.box;
-    return new CellView(c.text(), c.span, c.source(), c.number() != null, c.other(), c.readings(), blind, new int[] {b.x0(), b.y0(), b.x1(), b.y1()});
+    return new CellView(c.text(), c.span, c.source(), c.number() != null, c.other(), c.readings(), blind,
+        new int[] {b.x0(), b.y0(), b.x1(), b.y1()});
   }
 
   /** Potongan gambar di sekitar setiap sel yang punya temuan. */

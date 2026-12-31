@@ -1,0 +1,119 @@
+# Membangun dan menguji Cek BA (folder ba), terpisah dari CPM.
+name: Cek BA
+
+on:
+  push:
+    branches: ['**']
+    tags: ['ba-v*']
+    paths: ['ba/**', '.github/workflows/ba.yml', 'e2e/package*.json']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ba-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  uji:
+    name: Bangun dan uji
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+          cache-dependency-path: ba/pom.xml
+      - name: Bangun dan jalankan semua uji
+        run: ./mvnw -B -ntp -f ba/pom.xml verify dependency:build-classpath -Dmdep.outputFile=target/classpath.txt
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Siapkan browser
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Uji antarmuka di browser dengan Ollama tiruan
+        run: |
+          java -cp "ba/target/test-classes:ba/target/classes:$(cat ba/target/classpath.txt)" io.github.matucup.ba.read.FakeOllama 11499 &
+          java -jar ba/target/cek-ba.jar web --port 8099 --tanpa-browser --ollama 11499 &
+          curl --silent --fail --retry 30 --retry-delay 1 --retry-connrefused --output /dev/null http://127.0.0.1:11499/api/tags
+          curl --silent --fail --retry 30 --retry-delay 1 --retry-connrefused --output /dev/null http://127.0.0.1:8099/
+          mkdir -p tangkapan
+          node ba/e2e/uji.js http://127.0.0.1:8099/ tangkapan
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cek-ba-jar
+          path: ba/target/cek-ba.jar
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: cek-ba-tangkapan-layar
+          path: tangkapan
+          if-no-files-found: ignore
+
+  windows:
+    name: Paket Windows
+    needs: uji
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/download-artifact@v8
+        with:
+          name: cek-ba-jar
+          path: paket
+      - name: Kemas aplikasi bersama Java
+        run: |
+          jpackage --type app-image --name CekBA --app-version 1.0.0 --win-console \
+            --input paket --main-jar cek-ba.jar --dest keluar --java-options -Xmx2g \
+            --add-modules java.base,java.desktop,java.logging,java.net.http,java.sql,java.xml,jdk.charsets,jdk.httpserver,jdk.unsupported
+      - name: Coba paketnya seperti pengguna
+        run: |
+          keluar/CekBA/CekBA.exe periksa ba/src/main/resources/contoh/digital.pdf --keluar hasil
+          grep --quiet 'tidak ikut dijumlahkan' hasil/digital.json
+          keluar/CekBA/CekBA.exe web --port 8099 --tanpa-browser &
+          curl --silent --fail --retry 30 --retry-delay 1 --retry-connrefused http://127.0.0.1:8099/ | grep --quiet 'Pilih berita acara'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cek-ba-windows
+          path: keluar
+          if-no-files-found: error
+
+  rilis:
+    name: Rilis
+    if: startsWith(github.ref, 'refs/tags/ba-v')
+    needs: [uji, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: cek-ba-jar
+          path: .
+      - uses: actions/download-artifact@v8
+        with:
+          name: cek-ba-windows
+          path: windows
+      - name: Terbitkan
+        run: |
+          (cd windows && zip --quiet --recurse-paths ../CekBA-Windows.zip CekBA)
+          gh release create "$GITHUB_REF_NAME" cek-ba.jar CekBA-Windows.zip --repo "$GITHUB_REPOSITORY" --title "Cek BA ${GITHUB_REF_NAME#ba-v}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

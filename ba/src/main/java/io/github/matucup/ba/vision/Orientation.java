@@ -4,9 +4,11 @@ import io.github.matucup.ba.table.Box;
 import java.util.List;
 
 /**
- * Menentukan apakah tabel dipindai menyamping atau terbalik. Lampiran mendatar sering masuk mesin pindai bersama surat yang tegak.
+ * Menentukan apakah tabel dipindai menyamping atau terbalik. Lampiran mendatar sering masuk mesin pindai bersama surat
+ * yang tegak.
  *
- * <p>Petunjuknya dari angka: tulisan yang tegak lebih lebar daripada tingginya, dan titik serta komanya selalu berada di bawah.
+ * <p>Petunjuknya dari angka: tulisan yang tegak lebih lebar daripada tingginya, dan titik serta komanya selalu berada
+ * di bawah.
  */
 public final class Orientation {
   private Orientation() {}
@@ -48,8 +50,8 @@ public final class Orientation {
   }
 
   /**
-   * Suara dari satu baris tulisan: positif bila titik dan komanya di bawah, negatif bila di atas, nol bila bukan angka. Kata-kata tidak
-   * dipakai, karena titik pada huruf "i" berada di atas.
+   * Suara dari satu baris tulisan: positif bila titik dan komanya di bawah, negatif bila di atas, nol bila bukan angka.
+   * Kata-kata tidak dipakai, karena titik pada huruf "i" berada di atas.
    */
   private static int separators(Ink ink, Box line) {
     double h = line.height();

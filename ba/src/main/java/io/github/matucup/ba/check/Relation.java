@@ -13,8 +13,9 @@ import java.util.List;
 /**
  * Satu hubungan hitung antara beberapa sel, misalnya "s.d. bulan ini = bulan lalu + bulan ini" pada satu baris.
  *
- * <p>Angka di lampiran sudah dibulatkan saat dicetak, jadi hasil hitung ulang hampir tidak pernah persis sama. Batas selisihnya
- * dihitung dari jumlah desimal yang tercetak pada setiap sel, bukan dari persentase tetap yang bisa menutupi kesalahan kecil.
+ * <p>Angka di lampiran sudah dibulatkan saat dicetak, jadi hasil hitung ulang hampir tidak pernah persis sama. Batas
+ * selisihnya dihitung dari jumlah desimal yang tercetak pada setiap sel, bukan dari persentase tetap yang bisa menutupi
+ * kesalahan kecil.
  */
 public final class Relation {
   private enum Shape {
@@ -51,7 +52,8 @@ public final class Relation {
   /** Hasil yang diharapkan bila {@link #target} null. */
   private final double goal;
 
-  private Relation(Rule rule, Row row, Column column, Cell target, List<Cell> inputs, Shape shape, int[] signs, double constant, double goal) {
+  private Relation(Rule rule, Row row, Column column, Cell target, List<Cell> inputs, Shape shape, int[] signs,
+      double constant, double goal) {
     this.rule = rule;
     this.row = row;
     this.column = column;
@@ -87,7 +89,8 @@ public final class Relation {
     return new Relation(rule, row, column, null, inputs, Shape.SUM, plus(inputs.size()), 0, goal);
   }
 
-  static Relation product(Rule rule, Row row, Column column, Cell target, double factor, List<Cell> up, List<Cell> down) {
+  static Relation product(Rule rule, Row row, Column column, Cell target, double factor, List<Cell> up,
+      List<Cell> down) {
     List<Cell> all = new ArrayList<>(up);
     all.addAll(down);
     int[] signs = plus(all.size());
@@ -209,8 +212,8 @@ public final class Relation {
   }
 
   /**
-   * Setengah satuan angka terakhir. Angka tanpa desimal biasanya memang bulat ("2 unit", "0", "100"), kecuali rupiah yang
-   * lazim dicetak tanpa sen.
+   * Setengah satuan angka terakhir. Angka tanpa desimal biasanya memang bulat ("2 unit", "0", "100"), kecuali rupiah
+   * yang lazim dicetak tanpa sen.
    */
   private static double slack(Cell c, boolean lenient) {
     Num n = c.number();
@@ -281,7 +284,8 @@ public final class Relation {
         if (constant != 0) s.append(plain(constant));
         for (int i = 0; i < signs.length; i++) {
           if (signs.length > 6 && i == 3) {
-            s.append(" + … (").append(signs.length).append(" angka) + ").append(write.apply(inputs.get(signs.length - 1)));
+            s.append(" + … (").append(signs.length).append(" angka) + ")
+                .append(write.apply(inputs.get(signs.length - 1)));
             break;
           }
           if (!s.isEmpty()) s.append(signs[i] > 0 ? " + " : " − ");
@@ -303,7 +307,8 @@ public final class Relation {
             break;
           }
           if (i > 0) s.append(" + ");
-          s.append(write.apply(inputs.get(i))).append(shape == Shape.SHARES ? " ÷ " : " × ").append(write.apply(inputs.get(i + 1)));
+          s.append(write.apply(inputs.get(i))).append(shape == Shape.SHARES ? " ÷ " : " × ")
+              .append(write.apply(inputs.get(i + 1)));
         }
         s.insert(0, "(").append(shape == Shape.SHARES ? ") × " : ") ÷ ").append(plain(constant));
       }

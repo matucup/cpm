@@ -4,6 +4,7 @@ import io.github.matucup.ba.table.Role.Basis;
 import io.github.matucup.ba.table.Role.Measure;
 import io.github.matucup.ba.table.Role.Period;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -20,7 +21,8 @@ public final class Headings {
   private static final Pattern PREVIOUS = word("LAST " + SPAN + "|PREVIOUS|LALU|SEBELUMNYA|TERDAHULU|SEBELUM");
   private static final Pattern CUMULATIVE = word(SD + "\\s*(DGN |DENGAN |THIS )?" + SPAN + "?\\s*(INI|DATE|" + SPAN
       + ")|" + SD + "\\s*(SAAT |HARI )INI|KUMULATIF|CUMULATIVE|CUM|TO DATE");
-  private static final Pattern CURRENT = word("THIS " + SPAN + "|" + SPAN + " INI|DALAM " + SPAN + " INI|KENAIKAN|PENAMBAHAN|CURRENT");
+  private static final Pattern CURRENT = word("THIS " + SPAN + "|" + SPAN + " INI|DALAM " + SPAN
+      + " INI|KENAIKAN|PENAMBAHAN|CURRENT");
   private static final Pattern ACTUAL = word("AKTUAL|ACTUAL|REALISASI|TERPASANG|AKHIR|PRESTASI|OPNAME|TERLAKSANA");
 
   private static final Pattern NUMBER = Pattern.compile("(NO|NOMOR|ITEM|KODE|ITEM NO|NO ITEM|NO BOQ|NO URUT|NO MATA PEMBAYARAN|MATA PEMBAYARAN)");
@@ -89,9 +91,11 @@ public final class Headings {
     if (PRICE.matcher(leaf).find()) return new Role(Measure.PRICE, Period.NONE, Basis.NONE, variant(path), "");
     if (NOTE.matcher(leaf).find()) return Role.of(Measure.NOTE);
 
-    boolean percent = PERCENT.matcher(leaf).find() || PERCENT.matcher(path).find() && !VOLUME.matcher(leaf).find() || percentCells(t, c.index);
+    boolean percent = PERCENT.matcher(leaf).find() || PERCENT.matcher(path).find() && !VOLUME.matcher(leaf).find()
+        || percentCells(t, c.index);
     Period period = period(c.path);
-    boolean money = AMOUNT.matcher(leaf).find() || AMOUNT.matcher(path).find() && !VOLUME.matcher(leaf).find() && !WEIGHT.matcher(leaf).find();
+    boolean money = AMOUNT.matcher(leaf).find() || AMOUNT.matcher(path).find() && !VOLUME.matcher(leaf).find()
+        && !WEIGHT.matcher(leaf).find();
     String part = part(path);
     String variant = variant(path);
     if (money && !percent) return new Role(Measure.AMOUNT, period, Basis.NONE, variant, part);
@@ -102,10 +106,12 @@ public final class Headings {
     boolean weight = WEIGHT.matcher(path).find();
     boolean progress = PROGRESS.matcher(path).find();
     if (weight && period == Period.NONE && !progress) {
-      return new Role(Measure.WEIGHT, Period.NONE, BY_SECTION.matcher(path).find() ? Basis.SECTION : Basis.CONTRACT, variant, part);
+      return new Role(Measure.WEIGHT, Period.NONE, BY_SECTION.matcher(path).find() ? Basis.SECTION : Basis.CONTRACT,
+          variant, part);
     }
     if (weight || progress || percent) {
-      return new Role(Measure.PROGRESS, period == Period.NONE ? Period.CUMULATIVE : period, basis(leaf, path), variant, part);
+      return new Role(Measure.PROGRESS, period == Period.NONE ? Period.CUMULATIVE : period, basis(leaf, path), variant,
+          part);
     }
     if (!part.isEmpty() || period != Period.NONE) return new Role(Measure.VOLUME, period, Basis.NONE, variant, part);
     return Role.OTHER;
@@ -133,7 +139,7 @@ public final class Headings {
   /** Judul yang paling dekat dengan isi kolom paling menentukan, jadi dibaca dari bawah. */
   private static Period period(List<String> path) {
     List<String> names = new ArrayList<>(path);
-    java.util.Collections.reverse(names);
+    Collections.reverse(names);
     for (String raw : names) {
       String s = normal(raw);
       if (PLAN.matcher(s).find()) return Period.PLAN;
@@ -161,12 +167,16 @@ public final class Headings {
     return WHOLE.matcher(path).find() ? "total" : "";
   }
 
-  /** Kata "total" di judul hanya berarti gabungan bila di sebelahnya memang ada kolom pengadaan, transportasi, atau pemasangan. */
+  /**
+   * Kata "total" di judul hanya berarti gabungan bila di sebelahnya memang ada kolom pengadaan, transportasi, atau
+   * pemasangan.
+   */
   private static void keepWholeWithParts(Table t) {
     for (Column c : t.columns) {
       if (c.pinned || !c.role.part().equals("total")) continue;
       Role r = c.role;
-      boolean parts = t.columns.stream().map(x -> x.role).anyMatch(x -> x.measure() == r.measure() && x.period() == r.period()
+      boolean parts = t.columns.stream().map(x -> x.role)
+          .anyMatch(x -> x.measure() == r.measure() && x.period() == r.period()
           && !x.part().isEmpty() && !x.part().equals("total"));
       if (!parts) c.role = new Role(r.measure(), r.period(), r.basis(), r.variant(), "");
     }

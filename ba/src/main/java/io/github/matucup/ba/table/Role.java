@@ -20,24 +20,30 @@ public record Role(Measure measure, Period period, Basis basis, String variant, 
   }
 
   public enum Period {
-    NONE(""), PREVIOUS("s.d. periode lalu"), CURRENT("periode ini"), CUMULATIVE("s.d. periode ini"), PLAN("rencana"),
-    DEVIATION("deviasi"), REMAINING("sisa");
+    NONE("", ""), PREVIOUS("s.d. periode lalu", "s.d. lalu"), CURRENT("periode ini", "ini"),
+        CUMULATIVE("s.d. periode ini", "s.d. ini"),
+    PLAN("rencana", "rencana"), DEVIATION("deviasi", "deviasi"), REMAINING("sisa", "sisa");
 
     public final String text;
+    final String brief;
 
-    Period(String text) {
+    Period(String text, String brief) {
       this.text = text;
+      this.brief = brief;
     }
   }
 
   /** Persentase terhadap apa. */
   public enum Basis {
-    NONE(""), CONTRACT("terhadap total kontrak"), SECTION("terhadap bagiannya"), ITEM("terhadap itemnya sendiri");
+    NONE("", ""), CONTRACT("terhadap total kontrak", "thd kontrak"), SECTION("terhadap bagiannya", "thd bagian"),
+    ITEM("terhadap itemnya sendiri", "thd item");
 
     public final String text;
+    final String brief;
 
-    Basis(String text) {
+    Basis(String text, String brief) {
       this.text = text;
+      this.brief = brief;
     }
   }
 
@@ -65,15 +71,25 @@ public record Role(Measure measure, Period period, Basis basis, String variant, 
 
   /** Nilainya boleh dijumlahkan ke bawah. */
   public boolean additive() {
-    return measure == Measure.AMOUNT || (measure == Measure.WEIGHT || measure == Measure.PROGRESS) && basis != Basis.ITEM;
+    return measure == Measure.AMOUNT || (measure == Measure.WEIGHT || measure == Measure.PROGRESS)
+        && basis != Basis.ITEM;
   }
 
-  /** Penjelasan singkat, misalnya "Progres periode ini, terhadap itemnya sendiri (ATK 2)". */
+  /** Penjelasan lengkap, misalnya "Progres periode ini, terhadap itemnya sendiri (ATK 2)". */
   public String text() {
+    return describe(period.text, basis.text);
+  }
+
+  /** Versi singkat untuk kepala tabel, misalnya "Progres ini, thd item (ATK 2)". */
+  public String brief() {
+    return describe(period.brief, basis.brief);
+  }
+
+  private String describe(String when, String against) {
     StringBuilder s = new StringBuilder(measure.text);
-    if (period != Period.NONE) s.append(' ').append(period.text);
+    if (!when.isEmpty()) s.append(' ').append(when);
     if (!part.isEmpty()) s.append(' ').append(part);
-    if (basis != Basis.NONE) s.append(", ").append(basis.text);
+    if (!against.isEmpty()) s.append(", ").append(against);
     if (!variant.isEmpty()) s.append(" (").append(variant).append(')');
     return s.toString();
   }

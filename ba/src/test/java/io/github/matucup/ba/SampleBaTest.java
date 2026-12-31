@@ -46,7 +46,8 @@ class SampleBaTest {
     assertEquals("4,00", volume.written());
     assertEquals("3,00", volume.expected());
     Finding total = find(audit, "TOTAL", 11);
-    assertTrue(total.reason().contains("C PEKERJAAN KOMISIONING") && total.reason().contains("tidak ikut dijumlahkan"), total.reason());
+    assertTrue(total.reason().contains("C PEKERJAAN KOMISIONING") && total.reason().contains("tidak ikut dijumlahkan"),
+        total.reason());
     assertTrue(total.impact().startsWith("Setara Rp "));
     assertEquals(Finding.Kind.LIMIT, find(audit, "A.2", 9).kind());
   }
@@ -68,6 +69,7 @@ class SampleBaTest {
 
   private static Finding find(Audit audit, String row, int column) {
     return audit.findings().stream().filter(f -> f.place().startsWith(row) && f.column() == column).findFirst()
-        .orElseThrow(() -> new AssertionError("Tidak ada temuan di " + row + " kolom " + column + ": " + audit.findings()));
+        .orElseThrow(() -> new AssertionError("Tidak ada temuan di " + row + " kolom " + column + ": "
+        + audit.findings()));
   }
 }

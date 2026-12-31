@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Calendar;
 import java.util.GregorianCalendar;
 import java.util.List;
@@ -29,8 +30,9 @@ import org.apache.pdfbox.rendering.PDFRenderer;
 /**
  * Berita acara contoh. Proyek, perusahaan, dan angkanya fiktif. Dipakai uji otomatis dan tombol "Coba dengan contoh".
  *
- * <p>Kesalahan yang sengaja ditanam di berkas digital: volume B.3 salah jumlah, bobot A.3 dengan dua angka tertukar, total bobot bulan
- * ini yang melewatkan komisioning, dan volume A.2 yang melebihi kontrak. Di berkas pindaian: satu angka salah pada totalnya.
+ * <p>Kesalahan yang sengaja ditanam di berkas digital: volume B.3 salah jumlah, bobot A.3 dengan dua angka tertukar,
+ * total bobot bulan ini yang melewatkan komisioning, dan volume A.2 yang melebihi kontrak. Di berkas pindaian: satu
+ * angka salah pada totalnya.
  */
 public final class SampleBa {
   private static final PDFont PLAIN = new PDType1Font(FontName.HELVETICA);
@@ -58,7 +60,8 @@ public final class SampleBa {
 
   // ---------------------------------------------------------------- isi
 
-  private record Item(String number, String name, String unit, String volume, String price, String before, String now) {}
+  private record Item(String number, String name, String unit, String volume, String price, String before,
+      String now) {}
 
   private static final List<Item> ITEMS = List.of(
       new Item("A", "PEKERJAAN SIPIL", "", "", "", "", ""),
@@ -75,14 +78,16 @@ public final class SampleBa {
       new Item("C.1", "Uji individual", "Ls", "1.00", "325000000.00", "0.00", "0.20"),
       new Item("C.2", "Energize dan serah terima", "Ls", "1.00", "275000000.00", "0.00", "0.00"));
 
-  private static final String[] TOP = {"NO", "URAIAN PEKERJAAN", "SAT", "VOLUME KONTRAK", "HARGA SATUAN (Rp)", "JUMLAH HARGA (Rp)", "BOBOT (%)"};
+  private static final String[] TOP = {"NO", "URAIAN PEKERJAAN", "SAT", "VOLUME KONTRAK", "HARGA SATUAN (Rp)",
+      "JUMLAH HARGA (Rp)", "BOBOT (%)"};
   private static final String[] SPANS = {"S/D BULAN LALU", "BULAN INI", "S/D BULAN INI"};
 
   /** Isi tabel lampiran digital tanpa header: 13 kolom, 13 baris pekerjaan, dan satu baris total. */
   public static String[][] body(boolean mistakes) {
     List<Item> items = new ArrayList<>(ITEMS);
     // Tanpa kesalahan, volume terpasang A.2 pas sampai 312 dari 320,50 m3.
-    if (!mistakes) items.set(2, new Item("A.2", "Pondasi serandang dan peralatan", "m3", "320.50", "2150000.00", "290.00", "22.00"));
+    if (!mistakes) items.set(2, new Item("A.2", "Pondasi serandang dan peralatan", "m3", "320.50", "2150000.00",
+        "290.00", "22.00"));
     int n = items.size();
     BigDecimal[] amount = new BigDecimal[n];
     BigDecimal whole = BigDecimal.ZERO;
@@ -94,7 +99,7 @@ public final class SampleBa {
     }
     double[][] weight = new double[n + 1][4];
     BigDecimal[] sums = new BigDecimal[n + 1];
-    java.util.Arrays.fill(sums, BigDecimal.ZERO);
+    Arrays.fill(sums, BigDecimal.ZERO);
     int section = 0;
     for (int i = 0; i < n; i++) {
       Item it = items.get(i);
@@ -155,7 +160,7 @@ public final class SampleBa {
   public static Layout attachment(String[][] body) {
     double[] widths = {26, 142, 24, 48, 66, 78, 42, 50, 46, 50, 46, 46, 46};
     double[] heights = new double[2 + body.length];
-    java.util.Arrays.fill(heights, 15);
+    Arrays.fill(heights, 15);
     heights[0] = 16;
     heights[1] = 24;
     List<Drawn> cells = new ArrayList<>();
@@ -187,13 +192,15 @@ public final class SampleBa {
   public static Layout simple() {
     double[] widths = {32, 170, 66, 74, 66, 74};
     double[] heights = {18, 20, 18, 18, 18, 18, 18, 18};
-    List<Drawn> cells = new ArrayList<>(List.of(new Drawn(0, 0, 2, 1, "NO", 'c', true), new Drawn(0, 1, 2, 1, "URAIAN PEKERJAAN", 'c', true),
+    List<Drawn> cells = new ArrayList<>(List.of(new Drawn(0, 0, 2, 1, "NO", 'c', true),
+        new Drawn(0, 1, 2, 1, "URAIAN PEKERJAAN", 'c', true),
         new Drawn(0, 2, 2, 1, "BOBOT (%)", 'c', true), new Drawn(0, 3, 1, 3, "PROGRES (%)", 'c', true)));
     for (int k = 0; k < 3; k++) cells.add(new Drawn(1, 3 + k, 1, 1, SPANS[k], 'c', true));
     for (int r = 0; r < SCAN.length; r++) {
       boolean total = r == SCAN.length - 1;
       for (int c = total ? 1 : 0; c < 6; c++) {
-        cells.add(total && c == 1 ? new Drawn(2 + r, 0, 1, 2, "TOTAL", 'c', true) : new Drawn(2 + r, c, 1, 1, SCAN[r][c], c == 0 ? 'c' : c == 1 ? 'l' : 'r', total));
+        cells.add(total && c == 1 ? new Drawn(2 + r, 0, 1, 2, "TOTAL", 'c', true)
+            : new Drawn(2 + r, c, 1, 1, SCAN[r][c], c == 0 ? 'c' : c == 1 ? 'l' : 'r', total));
       }
     }
     return new Layout(56, 250, widths, heights, 9, cells);
@@ -201,7 +208,8 @@ public final class SampleBa {
 
   // ---------------------------------------------------------------- menggambar
 
-  private static void write(PDPageContentStream s, PDFont font, double size, double x, double y, String text) throws IOException {
+  private static void write(PDPageContentStream s, PDFont font, double size, double x, double y,
+      String text) throws IOException {
     s.beginText();
     s.setFont(font, (float) size);
     s.newLineAtOffset((float) x, (float) y);
@@ -217,7 +225,8 @@ public final class SampleBa {
     List<String> lines = new ArrayList<>();
     for (String word : text.split(" ")) {
       int last = lines.size() - 1;
-      if (last >= 0 && width(font, size, lines.get(last) + " " + word) <= room) lines.set(last, lines.get(last) + " " + word);
+      if (last >= 0 && width(font, size, lines.get(last) + " " + word) <= room) lines.set(last,
+          lines.get(last) + " " + word);
       else lines.add(word);
     }
     return lines;
@@ -245,7 +254,8 @@ public final class SampleBa {
     }
   }
 
-  private static void centred(PDPageContentStream s, PDFont font, double size, PDRectangle page, double y, String text) throws IOException {
+  private static void centred(PDPageContentStream s, PDFont font, double size, PDRectangle page, double y,
+      String text) throws IOException {
     write(s, font, size, (page.getWidth() - width(font, size, text)) / 2, page.getHeight() - y, text);
   }
 
@@ -293,13 +303,15 @@ public final class SampleBa {
             "dengan bulan Juni 2026, dengan rincian sebagai berikut:"};
         for (int i = 0; i < text.length; i++) write(s, PLAIN, 11, 56, size.getHeight() - 140 - 17 * i, text[i]);
         draw(s, simple(), size.getHeight());
-        write(s, PLAIN, 11, 56, size.getHeight() - 430, "Demikian berita acara ini dibuat untuk dipergunakan sebagaimana mestinya.");
+        write(s, PLAIN, 11, 56, size.getHeight() - 430,
+            "Demikian berita acara ini dibuat untuk dipergunakan sebagaimana mestinya.");
         write(s, BOLD, 11, 90, size.getHeight() - 490, "PT Contoh Konstruksi");
         write(s, BOLD, 11, 370, size.getHeight() - 490, "Direksi Pekerjaan");
         s.setLineWidth(1.4f);
         for (double x : new double[] {110, 390}) {
           s.moveTo((float) x, size.getHeight() - 540);
-          s.curveTo((float) x + 20, size.getHeight() - 505, (float) x + 30, size.getHeight() - 575, (float) x + 80, size.getHeight() - 520);
+          s.curveTo((float) x + 20, size.getHeight() - 505, (float) x + 30, size.getHeight() - 575, (float) x + 80,
+              size.getHeight() - 520);
           s.stroke();
         }
       }
@@ -327,7 +339,8 @@ public final class SampleBa {
     try (PDDocument doc = new PDDocument()) {
       for (BufferedImage image : images) {
         boolean wide = image.getWidth() > image.getHeight();
-        PDRectangle size = wide ? new PDRectangle(PDRectangle.A4.getHeight(), PDRectangle.A4.getWidth()) : PDRectangle.A4;
+        PDRectangle size = wide ? new PDRectangle(PDRectangle.A4.getHeight(), PDRectangle.A4.getWidth())
+            : PDRectangle.A4;
         PDPage page = new PDPage(size);
         doc.addPage(page);
         PDImageXObject picture = JPEGFactory.createFromImage(doc, image, 0.55f);

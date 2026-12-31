@@ -18,7 +18,8 @@ final class Job implements Listener {
    * @param version bertambah setiap kali hasilnya berubah
    * @param report hasil sementara atau akhir; null bila browser sudah punya versi ini
    */
-  record View(String id, State state, String error, List<String> steps, int done, int total, long seconds, int version, Report report) {}
+  record View(String id, State state, String error, List<String> steps, int done, int total, long seconds, int version,
+      Report report) {}
 
   final String id = UUID.randomUUID().toString();
   final Document document;
@@ -75,7 +76,8 @@ final class Job implements Listener {
     Report report = now == known ? null : Report.of(document);
     synchronized (this) {
       long until = finished == 0 ? System.nanoTime() : finished;
-      return new View(id, state, error, List.copyOf(steps), done, total, reading == 0 ? 0 : (until - reading) / 1_000_000_000L, now, report);
+      long seconds = reading == 0 ? 0 : (until - reading) / 1_000_000_000L;
+      return new View(id, state, error, List.copyOf(steps), done, total, seconds, now, report);
     }
   }
 }

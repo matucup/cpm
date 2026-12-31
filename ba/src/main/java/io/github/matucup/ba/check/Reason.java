@@ -27,7 +27,8 @@ final class Reason {
       if (digits.charAt(i) == digits.charAt(i + 1)) continue;
       String swapped = digits.substring(0, i) + digits.charAt(i + 1) + digits.charAt(i) + digits.substring(i + 2);
       if (Math.abs(Double.parseDouble(swapped) * unit - e) <= tolerance) {
-        return "Dua angka tampaknya tertukar: tertulis " + digits.charAt(i) + digits.charAt(i + 1) + ", seharusnya " + digits.charAt(i + 1) + digits.charAt(i) + ".";
+        return "Dua angka tampaknya tertukar: tertulis " + digits.charAt(i) + digits.charAt(i + 1) + ", seharusnya "
+            + digits.charAt(i + 1) + digits.charAt(i) + ".";
       }
     }
     // Angka terakhir saja yang berbeda lebih mungkin soal pembulatan daripada salah ketik.
@@ -36,7 +37,8 @@ final class Reason {
         if (d == digits.charAt(i)) continue;
         String changed = digits.substring(0, i) + d + digits.substring(i + 1);
         if (Math.abs(Double.parseDouble(changed) * unit - e) <= tolerance) {
-          return "Hanya satu angka yang berbeda: tertulis " + digits.charAt(i) + ", seharusnya " + d + ". Kemungkinan salah ketik.";
+          return "Hanya satu angka yang berbeda: tertulis " + digits.charAt(i) + ", seharusnya " + d
+              + ". Kemungkinan salah ketik.";
         }
       }
     }

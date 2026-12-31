@@ -47,8 +47,8 @@ public final class Grid {
   }
 
   /**
-   * Memecah baris yang sebenarnya berisi beberapa baris data tanpa garis pemisah. Tandanya: hampir semua sel di baris itu
-   * punya jumlah baris tulisan yang sama dan letaknya sejajar.
+   * Memecah baris yang sebenarnya berisi beberapa baris data tanpa garis pemisah. Tandanya: hampir semua sel di baris
+   * itu punya jumlah baris tulisan yang sama dan letaknya sejajar.
    */
   public Grid splitBands(int dpi) {
     List<Slot> out = new ArrayList<>();
@@ -71,7 +71,8 @@ public final class Grid {
       }
       for (int i = 0; i < cuts.size(); i++) {
         double[] cut = cuts.get(i);
-        Box part = new Box(s.box.x0(), Math.max(s.box.y0(), (int) cut[0]), s.box.x1(), Math.min(s.box.y1(), (int) cut[1]));
+        Box part = new Box(s.box.x0(), Math.max(s.box.y0(), (int) cut[0]), s.box.x1(),
+            Math.min(s.box.y1(), (int) cut[1]));
         List<Box> own = s.lines.stream().filter(l -> l.cy() >= cut[0] && l.cy() < cut[1]).toList();
         out.add(new Slot(start[s.r0] + i, s.c0, start[s.r0] + i + 1, s.c1, part, own));
       }

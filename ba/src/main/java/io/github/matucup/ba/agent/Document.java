@@ -58,7 +58,8 @@ public final class Document {
   }
 
   private Table table(int id) {
-    return tables.stream().filter(t -> t.id == id).findFirst().orElseThrow(() -> new IllegalArgumentException("Tabel tidak ada."));
+    return tables.stream().filter(t -> t.id == id).findFirst()
+        .orElseThrow(() -> new IllegalArgumentException("Tabel tidak ada."));
   }
 
   /** Pengguna membetulkan isi sebuah sel. */

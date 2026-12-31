@@ -2,9 +2,13 @@ package io.github.matucup.ba.vision;
 
 import io.github.matucup.ba.table.Box;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
-/** Piksel yang bertinta. Ambangnya mengikuti kecerahan sekitar, jadi latar berwarna dan bayangan pindaian tidak ikut terbaca. */
+/**
+ * Piksel yang bertinta. Ambangnya mengikuti kecerahan sekitar, jadi latar berwarna dan bayangan pindaian tidak ikut
+ * terbaca.
+ */
 public final class Ink {
   public final int w;
   public final int h;
@@ -66,7 +70,7 @@ public final class Ink {
   /** Menghapus tinta di dalam kotak. */
   void clear(Box box) {
     Box b = box.clamp(w, h);
-    for (int y = b.y0(); y < b.y1(); y++) java.util.Arrays.fill(on, y * w + b.x0(), y * w + b.x1(), false);
+    for (int y = b.y0(); y < b.y1(); y++) Arrays.fill(on, y * w + b.x0(), y * w + b.x1(), false);
   }
 
   public int count(Box box) {

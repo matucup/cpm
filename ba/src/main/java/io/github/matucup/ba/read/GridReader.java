@@ -3,21 +3,22 @@ package io.github.matucup.ba.read;
 import io.github.matucup.ba.pdf.BaException;
 import io.github.matucup.ba.table.Box;
 import io.github.matucup.ba.vision.Gray;
-import io.github.matucup.ba.vision.Grid;
 import io.github.matucup.ba.vision.Grid.Slot;
+import io.github.matucup.ba.vision.Grid;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.IntConsumer;
 import java.util.regex.Pattern;
 
 /**
  * Membaca isi tabel pindaian dengan Qwen.
  *
- * <p>Halaman tidak dikirim utuh: Ollama mengecilkan gambar besar sampai angka kecil kabur, dan model kecil mudah salah menempatkan
- * kolom. Kolom angka dipotong per beberapa baris, lalu jumlah sel yang dijawab dicocokkan dengan jumlah sel yang memang bertinta. Baris
- * yang tidak cocok, juga nomor dan uraian, dibaca sel demi sel.
+ * <p>Halaman tidak dikirim utuh: Ollama mengecilkan gambar besar sampai angka kecil kabur, dan model kecil mudah salah
+ * menempatkan kolom. Kolom angka dipotong per beberapa baris, lalu jumlah sel yang dijawab dicocokkan dengan jumlah sel
+ * yang memang bertinta. Baris yang tidak cocok, juga nomor dan uraian, dibaca sel demi sel.
  */
 public final class GridReader {
   private static final int MAX_ROWS = 6;
@@ -25,7 +26,9 @@ public final class GridReader {
   /** Sekitar 1.500 token gambar, masih di bawah batas pengecilan Ollama. */
   private static final int MAX_PIXELS = 1_500_000;
   private static final int SHEET = 20;
-  /** Tinggi angka yang nyaman dibaca model, dalam piksel. Lebih besar hanya memperlama, lebih kecil mulai salah baca. */
+  /**
+   * Tinggi angka yang nyaman dibaca model, dalam piksel. Lebih besar hanya memperlama, lebih kecil mulai salah baca.
+   */
   private static final double TEXT_HEIGHT = 13;
   private static final Pattern LABEL = Pattern.compile("^\\W{0,4}B\\s?(\\d{1,2})\\**\\s*[:|.]\\s*(.*)$");
   /** Nomor item yang tergabung dengan uraiannya: "A.2 OPTICAL GROUND WIRE". */
@@ -67,8 +70,9 @@ public final class GridReader {
   }
 
   /**
-   * Batas antara kolom nomor dan uraian di kiri dengan kolom angka di kanan. Pada baris yang penuh angka, model kecil cenderung melewatkan
-   * uraiannya atau mengulang-ulangnya, jadi uraian dibaca sel demi sel dan hanya angkanya yang dibaca per baris.
+   * Batas antara kolom nomor dan uraian di kiri dengan kolom angka di kanan. Pada baris yang penuh angka, model kecil
+   * cenderung melewatkan uraiannya atau mengulang-ulangnya, jadi uraian dibaca sel demi sel dan hanya angkanya yang
+   * dibaca per baris.
    */
   private static int split(Grid grid) {
     int[] width = new int[grid.cols];
@@ -98,7 +102,8 @@ public final class GridReader {
       }
       Box box = strip(grid, filled);
       double size = scale * scale * box.width() * box.height();
-      if (!tile.isEmpty() && (tile.size() >= MAX_ROWS || cells + filled.size() > MAX_CELLS || area + size > MAX_PIXELS)) {
+      if (!tile.isEmpty() && (tile.size() >= MAX_ROWS || cells + filled.size() > MAX_CELLS
+          || area + size > MAX_PIXELS)) {
         loose.addAll(tile(grid, tile, out));
         tile = new ArrayList<>();
         cells = 0;
@@ -128,7 +133,8 @@ public final class GridReader {
 
   /** @return sel yang belum terbaca dan harus dibaca satu per satu */
   private List<Integer> tile(Grid grid, List<List<Integer>> rows, String[] out) throws BaException {
-    Map<Integer, String[]> answer = rows(vision.ask(prompt(rows), image(grid, rows), budget(grid, rows), cancel), rows.size());
+    Map<Integer, String[]> answer = rows(vision.ask(prompt(rows), image(grid, rows), budget(grid, rows), cancel),
+        rows.size());
     List<List<Integer>> missed = new ArrayList<>();
     double pace = pace(grid, rows, answer);
     for (int i = 0; i < rows.size(); i++) {
@@ -149,7 +155,9 @@ public final class GridReader {
     return left;
   }
 
-  /** Perbandingan panjang teks dengan lebar tintanya untuk huruf di potongan ini, dari mediannya; 1 bila datanya kurang. */
+  /**
+   * Perbandingan panjang teks dengan lebar tintanya untuk huruf di potongan ini, dari mediannya; 1 bila datanya kurang.
+   */
   private static double pace(Grid grid, List<List<Integer>> rows, Map<Integer, String[]> answer) {
     List<Double> ratios = new ArrayList<>();
     for (int i = 0; i < rows.size(); i++) {
@@ -166,12 +174,13 @@ public final class GridReader {
 
   /** Lebar teks dibanding tinggi huruf besarnya, pada huruf yang lazim dipakai (Arial, Calibri). */
   private static double units(String text) {
-    return text.codePoints().mapToDouble(c -> ".,:;'|iIl!()- ".indexOf(c) >= 0 ? 0.42 : Character.isUpperCase(c) || c == '%' || c == '&' ? 0.98 : 0.78).sum();
+    return text.codePoints().mapToDouble(c -> ".,:;'|iIl!()- ".indexOf(c) >= 0 ? 0.42
+        : Character.isUpperCase(c) || c == '%' || c == '&' ? 0.98 : 0.78).sum();
   }
 
   /**
-   * Apakah panjang jawaban sepadan dengan lebar tulisannya. Jawaban yang bergeser satu kolom atau dikarang model hampir selalu
-   * ketahuan dari sini, tanpa perlu tahu isinya.
+   * Apakah panjang jawaban sepadan dengan lebar tulisannya. Jawaban yang bergeser satu kolom atau dikarang model hampir
+   * selalu ketahuan dari sini, tanpa perlu tahu isinya.
    *
    * @param pace hasil {@link #pace}: hurufnya lebih rapat atau lebih renggang daripada biasanya
    */
@@ -185,10 +194,13 @@ public final class GridReader {
   }
 
   private static String prompt(List<List<Integer>> rows) {
-    StringBuilder s = new StringBuilder("Gambar ini potongan tabel. Label B1 sampai B" + rows.size() + " di tepi kiri menandai setiap baris. Salin isi setiap "
+    StringBuilder s = new StringBuilder("Gambar ini potongan tabel. Label B1 sampai B" + rows.size()
+        + " di tepi kiri menandai setiap baris. Salin isi setiap "
         + "baris persis seperti tertulis, satu baris jawaban per label, dengan format: B1: isi sel | isi sel | isi sel. Garis tegak pada gambar adalah "
         + "batas sel. Sel yang terdiri atas beberapa baris ditulis sebagai satu sel. Lewati sel kosong. Jumlah sel berisi: ");
-    for (int i = 0; i < rows.size(); i++) s.append(i > 0 ? ", " : "").append("B").append(i + 1).append(" = ").append(rows.get(i).size());
+    for (int i = 0; i < rows.size(); i++) {
+      s.append(i > 0 ? ", " : "").append("B").append(i + 1).append(" = ").append(rows.get(i).size());
+    }
     return s.append(". Jangan mengubah angka, titik, koma, atau tanda persen, dan jangan menambah penjelasan.").toString();
   }
 
@@ -214,7 +226,9 @@ public final class GridReader {
     return Math.max(0.4, Math.min(2.5, TEXT_HEIGHT / Math.max(4, heights[heights.length / 2])));
   }
 
-  /** Batas panjang jawaban: perkiraan jumlah huruf dari lebar tintanya (satu angka kira-kira satu token), dilebihkan. */
+  /**
+   * Batas panjang jawaban: perkiraan jumlah huruf dari lebar tintanya (satu angka kira-kira satu token), dilebihkan.
+   */
   private static int budget(Grid grid, List<List<Integer>> rows) {
     double tokens = 100;
     for (List<Integer> row : rows) {
@@ -230,7 +244,7 @@ public final class GridReader {
 
   /** Isi setiap baris menurut labelnya, sudah dipecah per sel. */
   static Map<Integer, String[]> rows(String answer, int n) {
-    Map<Integer, String[]> out = new java.util.TreeMap<>();
+    Map<Integer, String[]> out = new TreeMap<>();
     int last = 0;
     for (String raw : answer.split("\\R")) {
       java.util.regex.Matcher m = LABEL.matcher(raw.strip());
@@ -262,8 +276,10 @@ public final class GridReader {
 
   /** Membuang hiasan yang kadang ditambahkan model. */
   static String clean(String s) {
-    return s.replace("**", "").replaceAll("(?i)<br\\s*/?>", " ").replaceAll("</?(b|strong|i|em|u|sup|sub)>", "").replaceAll("^\\$(.*)\\$$", "$1")
-        .replaceAll("\\\\[()]|\\\\%", s.contains("\\%") ? "%" : "").replaceAll("\\^\\{?([23])\\}?", "$1").replaceAll("\\s+", " ").strip();
+    return s.replace("**", "").replaceAll("(?i)<br\\s*/?>", " ").replaceAll("</?(b|strong|i|em|u|sup|sub)>", "")
+        .replaceAll("^\\$(.*)\\$$", "$1")
+        .replaceAll("\\\\[()]|\\\\%", s.contains("\\%") ? "%" : "").replaceAll("\\^\\{?([23])\\}?", "$1")
+        .replaceAll("\\s+", " ").strip();
   }
 
   // ---------------------------------------------------------------- sel satu per satu
@@ -306,7 +322,9 @@ public final class GridReader {
   }
 
   private Map<Integer, String> ask(List<Gray> pieces) throws BaException {
-    double tokens = 100 + pieces.stream().mapToDouble(p -> 8 + p.w * Math.max(1, p.h / (2.2 * TEXT_HEIGHT)) / 3.5).sum();
-    return Sheet.parse(vision.ask(Sheet.prompt(pieces.size()), Sheet.compose(pieces), (int) Math.min(6000, tokens), cancel), pieces.size());
+    double tokens = 100 + pieces.stream().mapToDouble(p -> 8 + p.w * Math.max(1, p.h / (2.2 * TEXT_HEIGHT)) / 3.5)
+        .sum();
+    return Sheet.parse(vision.ask(Sheet.prompt(pieces.size()), Sheet.compose(pieces), (int) Math.min(6000, tokens),
+        cancel), pieces.size());
   }
 }

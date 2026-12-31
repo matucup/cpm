@@ -99,7 +99,8 @@ public final class PdfFile implements Closeable {
         if (p.share > 0.3) imageDpi = Math.max(imageDpi, p.dpi);
       }
       boolean scanned = covered > 0.5 && points.size() < 200 || points.isEmpty();
-      int dpi = scanned && imageDpi > 0 ? (int) Math.round(Math.max(MIN_SCAN_DPI, Math.min(MAX_SCAN_DPI, imageDpi))) : DIGITAL_DPI;
+      int dpi = scanned && imageDpi > 0 ? (int) Math.round(Math.max(MIN_SCAN_DPI, Math.min(MAX_SCAN_DPI, imageDpi)))
+          : DIGITAL_DPI;
       double area = page.getCropBox().getWidth() / 72.0 * page.getCropBox().getHeight() / 72.0;
       dpi = (int) Math.min(dpi, Math.sqrt(MAX_PIXELS / Math.max(area, 0.01)));
       Gray image = Gray.of(new PDFRenderer(document).renderImageWithDPI(index, dpi, ImageType.GRAY));
@@ -148,8 +149,8 @@ public final class PdfFile implements Closeable {
       String text = t.getUnicode();
       if (text == null || text.isBlank() || t.getDir() != 0) return;
       Glyph g = new Glyph(text, t.getX(), t.getY(), t.getWidth(), Math.max(1, t.getFontSizeInPt()));
-      // Huruf tebal kadang dibuat dengan mencetak huruf yang sama dua kali di tempat yang nyaris sama. Batasnya harus jauh
-      // lebih kecil daripada lebar huruf, supaya angka kembar seperti "22" tidak ikut terbuang.
+      // Huruf tebal kadang dibuat dengan mencetak huruf yang sama dua kali di tempat yang nyaris sama. Batasnya harus
+      // jauh lebih kecil daripada lebar huruf, supaya angka kembar seperti "22" tidak ikut terbuang.
       List<Glyph> same = seen.computeIfAbsent(text, k -> new ArrayList<>());
       for (Glyph o : same) {
         if (Math.abs(o.x() - g.x()) < 0.25 * g.width() && Math.abs(o.y() - g.y()) < 0.25 * g.width()) return;
@@ -184,7 +185,8 @@ public final class PdfFile implements Closeable {
     }
 
     @Override protected void processOperator(Operator operator, List<COSBase> operands) throws IOException {
-      if (OperatorName.DRAW_OBJECT.equals(operator.getName()) && !operands.isEmpty() && operands.get(0) instanceof COSName name) {
+      if (OperatorName.DRAW_OBJECT.equals(operator.getName()) && !operands.isEmpty()
+          && operands.get(0) instanceof COSName name) {
         PDXObject object = getResources().getXObject(name);
         if (object instanceof PDImageXObject image) {
           Matrix m = getGraphicsState().getCurrentTransformationMatrix();

@@ -35,7 +35,8 @@ class ClaimsTest {
   private static Document document(String total, String claim) {
     Document doc = new Document("uji.pdf");
     doc.tables(List.of(Tables.of("No;Uraian;Bobot (%);Progres (%) / Bulan Lalu;Progres (%) / Bulan Ini;Progres (%) / s.d Bulan Ini",
-        "1;Material;60,0000;20,0000;5,0000;25,0000", "2;Sipil;40,0000;10,0000;6,0000;16,0000", ";Total;100,0000;30,0000;11,0000;" + total)));
+        "1;Material;60,0000;20,0000;5,0000;25,0000", "2;Sipil;40,0000;10,0000;6,0000;16,0000",
+        ";Total;100,0000;30,0000;11,0000;" + total)));
     doc.claims.addAll(Claims.find(1, claim));
     return doc;
   }
@@ -69,7 +70,8 @@ class ClaimsTest {
 
   private static Document strange(String third) {
     Document doc = new Document("uji.pdf");
-    doc.tables(List.of(Tables.of("No;Uraian;Pos A;Pos B;Pos C", "1;Tower;30,25;4,50;34,75", "2;Pondasi;12,00;3,25;15,25", "3;Kawat;8,50;1,25;" + third)));
+    doc.tables(List.of(Tables.of("No;Uraian;Pos A;Pos B;Pos C", "1;Tower;30,25;4,50;34,75",
+        "2;Pondasi;12,00;3,25;15,25", "3;Kawat;8,50;1,25;" + third)));
     return doc;
   }
 
@@ -86,7 +88,8 @@ class ClaimsTest {
 
   @Test void aGuessThatDoesNotFitIsThrownAway() throws Exception {
     Document doc = strange("9,75");
-    assertEquals(0, Interpreter.run(doc, (prompt, image, max, cancel) -> "K3: VOLUME_KUMULATIF\nK4: VOLUME_INI\nK5: VOLUME_LALU", new Cancel()));
+    assertEquals(0, Interpreter.run(doc, (prompt, image, max, cancel) ->
+        "K3: VOLUME_KUMULATIF\nK4: VOLUME_INI\nK5: VOLUME_LALU", new Cancel()));
     assertEquals(0, doc.audits().get(0).checked());
     assertTrue(doc.audits().get(0).findings().isEmpty(), "tebakan yang salah tidak boleh menuduh dokumennya");
   }

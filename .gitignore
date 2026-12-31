@@ -9,3 +9,7 @@ node_modules/
 *.mpt
 !jadwal/**/*.mpp
 !jadwal/**/*.mpt
+
+# Berita acara juga rahasia; hanya berkas contoh yang fiktif yang ikut disimpan.
+*.pdf
+!ba/src/main/resources/contoh/*.pdf

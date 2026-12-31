@@ -13,8 +13,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Lembar potongan: beberapa sel dipotong dari halaman lalu disusun ke bawah dengan nomor. Model kecil sering salah menempatkan
- * kolom, tetapi menyalin daftar bernomor hampir selalu tepat.
+ * Lembar potongan: beberapa sel dipotong dari halaman lalu disusun ke bawah dengan nomor. Model kecil sering salah
+ * menempatkan kolom, tetapi menyalin daftar bernomor hampir selalu tepat.
  */
 final class Sheet {
   private static final int LABEL = 64;
@@ -72,7 +72,8 @@ final class Sheet {
   }
 
   static String prompt(int n) {
-    return "Gambar ini berisi " + n + " potongan teks bernomor 1 sampai " + n + ", dipisahkan garis abu-abu. Salin setiap potongan persis seperti "
+    return "Gambar ini berisi " + n + " potongan teks bernomor 1 sampai " + n
+        + ", dipisahkan garis abu-abu. Salin setiap potongan persis seperti "
         + "tertulis, satu baris jawaban per nomor dengan format \"nomor: teks\". Bila satu potongan terdiri atas beberapa baris, gabungkan dengan spasi. "
         + "Jangan mengubah angka, titik, koma, atau tanda persen. Bila potongannya kosong, tulis nomornya saja.";
   }

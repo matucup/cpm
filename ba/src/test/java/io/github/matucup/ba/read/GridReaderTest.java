@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.matucup.ba.SampleBa;
 import io.github.matucup.ba.table.Box;
 import io.github.matucup.ba.vision.Grid;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -72,8 +73,10 @@ public class GridReaderTest {
   }
 
   @Test void blankFieldsAreIgnored() {
-    assertEquals(List.of("1", "Galian", "2,00"), GridReader.align(new String[] {" ", "1", "Galian", "", "2,00", " "}, 3));
-    assertEquals(List.of("A.2", "GROUND WIRE", "5"), GridReader.align(new String[] {"A.2 GROUND WIRE", "5"}, 3), "nomor yang menempel dipisahkan");
+    assertEquals(List.of("1", "Galian", "2,00"),
+        GridReader.align(new String[] {" ", "1", "Galian", "", "2,00", " "}, 3));
+    assertEquals(List.of("A.2", "GROUND WIRE", "5"), GridReader.align(new String[] {"A.2 GROUND WIRE", "5"}, 3),
+        "nomor yang menempel dipisahkan");
     assertNull(GridReader.align(new String[] {"1", "Galian"}, 3));
   }
 
@@ -103,8 +106,9 @@ public class GridReaderTest {
 
   @Test void ollamaAddressesAreForgiving() {
     String[] in = {null, "11434", "0.0.0.0:11434", "192.168.1.5:9000", "http://localhost:11434/"};
-    String[] out = {"http://127.0.0.1:11434", "http://127.0.0.1:11434", "http://127.0.0.1:11434", "http://192.168.1.5:9000", "http://localhost:11434"};
-    assertArrayEquals(out, java.util.Arrays.stream(in).map(x -> Ollama.address(x).toString()).toArray());
+    String[] out = {"http://127.0.0.1:11434", "http://127.0.0.1:11434", "http://127.0.0.1:11434",
+        "http://192.168.1.5:9000", "http://localhost:11434"};
+    assertArrayEquals(out, Arrays.stream(in).map(x -> Ollama.address(x).toString()).toArray());
     assertTrue(new Ollama("localhost").local());
     assertFalse(new Ollama("192.168.1.5").local());
   }

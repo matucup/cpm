@@ -88,10 +88,22 @@ class InspectorTest {
     assertEquals("2,7315", cell(5, 3).text());
   }
 
+  @Test void swappedNeighboursAreUntangled() throws Exception {
+    // Model membalik urutan satuan dan volume pada satu baris: jumlah selnya tetap pas dan lebarnya mirip.
+    String[][] body = SampleBa.body(false);
+    pdf = SampleBa.scan(SampleBa.photocopy(SampleBa.digital(body), 200, 0.5, 5));
+    qwen = new FakeQwen(pdf, GridReaderTest.truth(SampleBa.attachment(body)));
+    qwen.misread(4, 2, 1, "32,5").misread(4, 3, 1, "m3 lt");
+    assertTrue(inspect().isEmpty(), doc.audits().get(0).findings()::toString);
+    assertEquals("m3", cell(4, 2).text());
+    assertEquals("320,50", cell(4, 3).text());
+  }
+
   @Test void swappedSeparatorsAreMended() throws Exception {
     qwen.misread(2, 2, 1, "62.4150");
     inspect();
-    assertEquals(0, new java.math.BigDecimal("62.4150").compareTo(cell(2, 2).number().value()), "koma dan titik tertukar tidak mengubah angkanya");
+    assertEquals(0, new java.math.BigDecimal("62.4150").compareTo(cell(2, 2).number().value()),
+        "koma dan titik tertukar tidak mengubah angkanya");
   }
 
   /** Model yang diberi tahu jawabannya akan "membaca" jawaban itu walaupun yang tercetak berbeda. */
@@ -109,7 +121,8 @@ class InspectorTest {
     qwen.before = () -> {
       if (qwen.prompts.size() == 1) cancel.cancel();
     };
-    assertThrows(Cancel.Cancelled.class, () -> new Inspector(qwen, Listener.SILENT, cancel).run(pdf, doc, PageRange.ALL));
+    assertThrows(Cancel.Cancelled.class, () ->
+        new Inspector(qwen, Listener.SILENT, cancel).run(pdf, doc, PageRange.ALL));
     assertEquals(1, doc.pages.size());
   }
 
@@ -132,8 +145,11 @@ class InspectorTest {
 
   @Test void explainsUnusableFiles() {
     Inspector none = new Inspector(null, Listener.SILENT, new Cancel());
-    assertTrue(assertThrows(BaException.class, () -> none.run("bukan pdf".getBytes(), doc, PageRange.ALL)).getMessage().contains("Format tidak dikenali"));
-    assertTrue(assertThrows(BaException.class, () -> none.run("%PDF-1.4 rusak".getBytes(), doc, PageRange.ALL)).getMessage().contains("rusak"));
-    assertTrue(assertThrows(BaException.class, () -> none.run(new byte[0], doc, PageRange.ALL)).getMessage().contains("kosong"));
+    assertTrue(assertThrows(BaException.class,
+        () -> none.run("bukan pdf".getBytes(), doc, PageRange.ALL)).getMessage().contains("Format tidak dikenali"));
+    assertTrue(assertThrows(BaException.class,
+        () -> none.run("%PDF-1.4 rusak".getBytes(), doc, PageRange.ALL)).getMessage().contains("rusak"));
+    assertTrue(assertThrows(BaException.class,
+        () -> none.run(new byte[0], doc, PageRange.ALL)).getMessage().contains("kosong"));
   }
 }

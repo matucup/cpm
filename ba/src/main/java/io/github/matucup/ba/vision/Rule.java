@@ -5,8 +5,8 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Satu garis batas tabel yang membentang mendatar atau tegak. Pindaian sering sedikit melengkung, jadi posisinya disimpan
- * sebagai beberapa titik sepanjang garis, bukan satu angka.
+ * Satu garis batas tabel yang membentang mendatar atau tegak. Pindaian sering sedikit melengkung, jadi posisinya
+ * disimpan sebagai beberapa titik sepanjang garis, bukan satu angka.
  */
 final class Rule {
   /** Potongan garis lurus hasil deteksi: membentang dari {@code from} sampai {@code to}, berada di {@code at}. */

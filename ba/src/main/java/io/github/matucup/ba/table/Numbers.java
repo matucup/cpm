@@ -12,7 +12,8 @@ public final class Numbers {
   /** Galat Excel yang ikut tercetak. */
   private static final Pattern EXCEL_ERROR =
       Pattern.compile("#\\s*(DIV/0!?|REF!?|VALUE!?|N/?A|NAME\\?|NUM!?|NULL!?)", Pattern.CASE_INSENSITIVE);
-  private static final Pattern CURRENCY = Pattern.compile("^(rp|idr|usd|us\\$|\\$|eur|€|jpy|¥)\\.?\\s*", Pattern.CASE_INSENSITIVE);
+  private static final Pattern CURRENCY = Pattern.compile("^(rp|idr|usd|us\\$|\\$|eur|€|jpy|¥)\\.?\\s*",
+      Pattern.CASE_INSENSITIVE);
   private static final Pattern DASH = Pattern.compile("[-\u2010-\u2015\u2212\uFF0D]+");
   private static final Pattern BODY = Pattern.compile("\\d+(?:[.,]\\d+)*");
 
@@ -101,8 +102,8 @@ public final class Numbers {
   }
 
   /**
-   * Menebak cara penulisan angka dari seluruh isi tabel. "1.234" sendirian bisa berarti seribu lebih atau satu koma dua;
-   * angka lain di tabel yang sama biasanya menjawabnya.
+   * Menebak cara penulisan angka dari seluruh isi tabel. "1.234" sendirian bisa berarti seribu lebih atau satu koma
+   * dua; angka lain di tabel yang sama biasanya menjawabnya.
    */
   public static NumberStyle detect(Collection<String> texts) {
     int comma = 0;
@@ -136,8 +137,9 @@ public final class Numbers {
   }
 
   /**
-   * Membetulkan koma dan titik yang tertukar pada hasil baca gambar. Pada huruf kecil keduanya nyaris tak terbedakan, tetapi kelompok
-   * tiga angkanya sudah cukup untuk memastikan mana pemisah ribuan. Angkanya sendiri tidak pernah diubah.
+   * Membetulkan koma dan titik yang tertukar pada hasil baca gambar. Pada huruf kecil keduanya nyaris tak terbedakan,
+   * tetapi kelompok tiga angkanya sudah cukup untuk memastikan mana pemisah ribuan. Angkanya sendiri tidak pernah
+   * diubah.
    *
    * @return teks yang sudah dibetulkan, atau teks semula bila susunannya tidak jelas
    */
@@ -146,7 +148,8 @@ public final class Numbers {
     if (!m.find()) return text;
     String body = m.group();
     boolean groups = body.length() - body.replaceAll("[.,]", "").length() > 1;
-    if (!groups || m.start() > 0 && Character.isLetterOrDigit(text.charAt(m.start() - 1)) || m.end() < text.length() && ".,".indexOf(text.charAt(m.end())) >= 0
+    if (!groups || m.start() > 0 && Character.isLetterOrDigit(text.charAt(m.start() - 1)) || m.end() < text.length()
+        && ".,".indexOf(text.charAt(m.end())) >= 0
         && m.end() + 1 < text.length() && Character.isDigit(text.charAt(m.end() + 1))) return text;
     int tail = body.length() - Math.max(body.lastIndexOf('.'), body.lastIndexOf(',')) - 1;
     StringBuilder out = new StringBuilder();

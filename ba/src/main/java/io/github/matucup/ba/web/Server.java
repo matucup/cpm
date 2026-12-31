@@ -30,8 +30,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Server web kecil yang hanya bisa dibuka dari komputer ini. Dokumen disimpan di memori selama aplikasi terbuka dan tidak pernah
- * ditulis ke disk.
+ * Server web kecil yang hanya bisa dibuka dari komputer ini. Dokumen disimpan di memori selama aplikasi terbuka dan
+ * tidak pernah ditulis ke disk.
  */
 public final class Server {
   private static final int MAX_BYTES = 200 * 1024 * 1024;
@@ -102,7 +102,8 @@ public final class Server {
     }
 
     static Response error(int status, String message) {
-      return new Response(status, "application/json; charset=utf-8", Json.write(Map.of("error", message)).getBytes(StandardCharsets.UTF_8), null);
+      return new Response(status, "application/json; charset=utf-8",
+          Json.write(Map.of("error", message)).getBytes(StandardCharsets.UTF_8), null);
     }
   }
 
@@ -144,12 +145,14 @@ public final class Server {
   }
 
   /**
-   * Situs lain yang sedang terbuka di browser yang sama tidak boleh membaca dokumen lewat server ini, termasuk dengan mengarahkan
-   * nama domainnya ke 127.0.0.1.
+   * Situs lain yang sedang terbuka di browser yang sama tidak boleh membaca dokumen lewat server ini, termasuk dengan
+   * mengarahkan nama domainnya ke 127.0.0.1.
    */
   private static boolean trusted(HttpExchange x) {
     String host = x.getRequestHeaders().getFirst("Host");
-    if (host == null || !host.replaceFirst(":\\d+$", "").toLowerCase(Locale.ROOT).matches("localhost|127\\.0\\.0\\.1|\\[::1]")) return false;
+    if (host == null) return false;
+    String name = host.replaceFirst(":\\d+$", "").toLowerCase(Locale.ROOT);
+    if (!List.of("localhost", "127.0.0.1", "[::1]").contains(name)) return false;
     String origin = x.getRequestHeaders().getFirst("Origin");
     return origin == null || origin.equalsIgnoreCase("http://" + host);
   }
@@ -167,7 +170,9 @@ public final class Server {
     if (raw == null) return out;
     for (String pair : raw.split("&")) {
       int i = pair.indexOf('=');
-      if (i > 0) out.put(URLDecoder.decode(pair.substring(0, i), StandardCharsets.UTF_8), URLDecoder.decode(pair.substring(i + 1), StandardCharsets.UTF_8));
+      if (i <= 0) continue;
+      out.put(URLDecoder.decode(pair.substring(0, i), StandardCharsets.UTF_8),
+          URLDecoder.decode(pair.substring(i + 1), StandardCharsets.UTF_8));
     }
     return out;
   }
@@ -183,7 +188,8 @@ public final class Server {
   // ---------------------------------------------------------------- halaman dan model
 
   private Response page(HttpExchange x) {
-    return x.getRequestURI().getPath().equals("/") ? Response.of("text/html; charset=utf-8", HtmlPage.app().getBytes(StandardCharsets.UTF_8))
+    return x.getRequestURI().getPath().equals("/")
+        ? Response.of("text/html; charset=utf-8", HtmlPage.app().getBytes(StandardCharsets.UTF_8))
         : Response.error(404, "Halaman tidak ada.");
   }
 
@@ -211,7 +217,8 @@ public final class Server {
 
   private static Ollama.Model chosen(List<Ollama.Model> models, String name) {
     if (models == null) return null;
-    return models.stream().filter(m -> m.vision() && m.name().equals(name)).findFirst().orElseGet(() -> Ollama.best(models));
+    return models.stream().filter(m -> m.vision() && m.name().equals(name)).findFirst()
+        .orElseGet(() -> Ollama.best(models));
   }
 
   /** Mengunduh model lewat Ollama di latar belakang. */
@@ -219,7 +226,9 @@ public final class Server {
     String name = query(x).getOrDefault("nama", "");
     if (!Ollama.SUGGESTED.contains(name)) throw new IllegalArgumentException("Model itu tidak ada di daftar yang disarankan.");
     synchronized (this) {
-      if (download != null && download.active()) throw new IllegalArgumentException("Masih mengunduh " + download.model() + ".");
+      if (download != null && download.active()) {
+        throw new IllegalArgumentException("Masih mengunduh " + download.model() + ".");
+      }
       download = new Download(name, "Memulai", -1, "", true);
     }
     daemon(() -> {
@@ -335,7 +344,8 @@ public final class Server {
     if (!q.getOrDefault("ukuran", "").isEmpty()) {
       try {
         role = new Role(Role.Measure.valueOf(q.get("ukuran")), Role.Period.valueOf(q.getOrDefault("periode", "NONE")),
-            Role.Basis.valueOf(q.getOrDefault("dasar", "NONE")), q.getOrDefault("versi", ""), q.getOrDefault("bagian", ""));
+            Role.Basis.valueOf(q.getOrDefault("dasar", "NONE")), q.getOrDefault("versi", ""),
+            q.getOrDefault("bagian", ""));
       } catch (IllegalArgumentException e) {
         throw new IllegalArgumentException("Arti kolom tidak dikenal.", e);
       }
@@ -353,7 +363,8 @@ public final class Server {
   }
 
   private Response html(HttpExchange x) {
-    return new Response(200, "text/html; charset=utf-8", HtmlPage.report(Report.of(job(x).document, true)).getBytes(StandardCharsets.UTF_8),
+    return new Response(200, "text/html; charset=utf-8",
+        HtmlPage.report(Report.of(job(x).document, true)).getBytes(StandardCharsets.UTF_8),
         "pemeriksaan-ba.html");
   }
 }

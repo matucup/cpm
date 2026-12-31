@@ -1,5 +1,6 @@
 package io.github.matucup.ba.report;
 
+import io.github.matucup.ba.agent.Claims;
 import io.github.matucup.ba.check.Audit;
 import io.github.matucup.ba.check.Finding;
 import io.github.matucup.ba.report.Report.CellView;
@@ -47,7 +48,8 @@ public final class ExcelReport {
   }
 
   static String sheetName(TableView t) {
-    String pages = t.pages().size() == 1 ? "hal " + t.pages().get(0) : "hal " + t.pages().get(0) + "-" + t.pages().get(t.pages().size() - 1);
+    String pages = t.pages().size() == 1 ? "hal " + t.pages().get(0)
+        : "hal " + t.pages().get(0) + "-" + t.pages().get(t.pages().size() - 1);
     return "Tabel " + t.id() + " (" + pages + ")";
   }
 
@@ -68,6 +70,11 @@ public final class ExcelReport {
       ws.style(row, 0).bold().set();
       ws.value(row++, 1, cell(f[1]));
     }
+    for (Claims.Result c : r.claims()) {
+      ws.value(row, 0, c.match() ? "Surat cocok" : "Surat tidak cocok");
+      ws.style(row, 0).bold().set();
+      ws.value(row++, 1, cell(c.note()));
+    }
     for (String note : r.notes()) {
       ws.value(row, 0, "Catatan");
       ws.style(row, 0).bold().set();
@@ -81,7 +88,8 @@ public final class ExcelReport {
       ws.value(row, 1, t.checked());
       ws.value(row, 2, t.matched());
       ws.value(row, 3, t.findings().size());
-      ws.value(row, 4, cell(t.checked() == 0 ? "Tidak ada hitungan yang bisa diperiksa di tabel ini." : String.join(" ", t.notes())));
+      ws.value(row, 4, cell(t.checked() == 0 ? "Tidak ada hitungan yang bisa diperiksa di tabel ini."
+          : String.join(" ", t.notes())));
       if (t.checked() > 0) ws.style(row, 3).fillColor(t.findings().isEmpty() ? "D8F3DC" : RED).set();
     }
   }
@@ -138,7 +146,8 @@ public final class ExcelReport {
     int row = 0;
     for (List<Table.Heading> line : t.header()) row = headings(ws, t, row, line);
     int head = t.header().size();
-    if (head > 0) ws.range(0, 0, head - 1, t.columns().size() - 1).style().bold().fillColor(GREY).wrapText(true).verticalAlignment("center")
+    if (head > 0) ws.range(0, 0, head - 1, t.columns().size() - 1).style()
+        .bold().fillColor(GREY).wrapText(true).verticalAlignment("center")
         .horizontalAlignment("center").set();
     ws.freezePane(0, Math.max(1, head));
     for (int c = 0; c < t.columns().size(); c++) ws.width(c, width(t, c));
@@ -159,7 +168,8 @@ public final class ExcelReport {
         if (f != null) s.fillColor(f.kind() == Finding.Kind.ROUNDING ? AMBER : RED);
         s.set();
         if (f != null) ws.comment(head + i, c, comment(f));
-        else if (v.source() == Cell.Source.QWEN && v.other() != null) ws.comment(head + i, c, "Bacaan lain: " + cell(v.other()));
+        else if (v.source() == Cell.Source.QWEN && v.other() != null) ws.comment(head + i, c,
+            "Bacaan lain: " + cell(v.other()));
       }
     }
   }
@@ -201,7 +211,8 @@ public final class ExcelReport {
 
   private static String comment(Finding f) {
     StringBuilder s = new StringBuilder();
-    if (!f.expected().isEmpty()) s.append("Seharusnya ").append(f.expected()).append('\n');
+    if (!f.expected().isEmpty()) s.append(f.kind() == Finding.Kind.LIMIT ? "Batasnya " : "Seharusnya ")
+        .append(f.expected()).append('\n');
     if (!f.arithmetic().isEmpty()) s.append(f.arithmetic()).append('\n');
     s.append(f.reason());
     return cell(s.toString().strip());

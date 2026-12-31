@@ -18,14 +18,16 @@ class AppTest {
     Path file = Files.write(dir.resolve("BA Juni.pdf"), SampleBa.digital(SampleBa.body(true)));
     Path out = dir.resolve("hasil");
     assertEquals(0, App.run("periksa", file.toString(), "--keluar", out.toString(), "--ollama", NONE));
-    for (String ext : new String[] {"html", "xlsx", "json"}) assertTrue(Files.size(out.resolve("BA Juni." + ext)) > 1000, ext);
+    for (String ext : new String[] {"html", "xlsx",
+        "json"}) assertTrue(Files.size(out.resolve("BA Juni." + ext)) > 1000, ext);
     assertTrue(Files.readString(out.resolve("BA Juni.json")).contains("tidak ikut dijumlahkan"));
   }
 
   @Test void reportsFailuresThroughTheExitCode(@TempDir Path dir) throws Exception {
     Path bad = Files.writeString(dir.resolve("rusak.pdf"), "bukan pdf");
     assertEquals(1, App.run("periksa", bad.toString(), "--keluar", dir.toString(), "--ollama", NONE));
-    assertEquals(1, App.run("periksa", dir.resolve("hilang.pdf").toString(), "--keluar", dir.toString(), "--ollama", NONE));
+    assertEquals(1, App.run("periksa", dir.resolve("hilang.pdf").toString(), "--keluar", dir.toString(), "--ollama",
+        NONE));
     assertFalse(Files.exists(dir.resolve("rusak.html")));
   }
 

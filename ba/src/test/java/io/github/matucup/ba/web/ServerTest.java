@@ -142,7 +142,8 @@ class ServerTest {
     };
     String id = submit(scan);
     asked.await();
-    assertEquals(422, post("/api/sel?tabel=1&baris=0&kolom=0&id=" + id, new byte[0]).statusCode(), "belum boleh diubah selagi dibaca");
+    assertEquals(422, post("/api/sel?tabel=1&baris=0&kolom=0&id=" + id, new byte[0]).statusCode(),
+        "belum boleh diubah selagi dibaca");
     post("/api/berhenti?id=" + id, new byte[0]);
     release.countDown();
     assertEquals("STOPPED", finished(id).get("state").asText());
@@ -194,9 +195,12 @@ class ServerTest {
   @Test void otherSitesCannotReachTheDocuments() throws Exception {
     String id = submit(SampleBa.digital(SampleBa.body(true)));
     finished(id);
-    assertEquals(403, send(to("/api/dokumen?versi=0&id=" + id).header("Origin", "https://situs-lain.example")).statusCode());
-    assertEquals(403, send(to("/api/berhenti?id=" + id).header("Origin", "null").POST(BodyPublishers.noBody())).statusCode());
-    assertEquals(200, send(to("/api/dokumen?versi=0&id=" + id).header("Origin", "http://127.0.0.1:" + server.port())).statusCode());
+    assertEquals(403, send(to("/api/dokumen?versi=0&id=" + id).header("Origin",
+        "https://situs-lain.example")).statusCode());
+    assertEquals(403, send(to("/api/berhenti?id=" + id).header("Origin",
+        "null").POST(BodyPublishers.noBody())).statusCode());
+    assertEquals(200, send(to("/api/dokumen?versi=0&id=" + id).header("Origin",
+        "http://127.0.0.1:" + server.port())).statusCode());
     // Host palsu (DNS rebinding) diuji lewat soket langsung karena HttpClient tidak mengizinkannya.
     try (java.net.Socket s = new java.net.Socket("127.0.0.1", server.port())) {
       s.getOutputStream().write(("GET /api/status HTTP/1.1\r\nHost: situs-lain.example\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));

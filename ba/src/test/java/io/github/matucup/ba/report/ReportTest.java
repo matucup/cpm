@@ -37,7 +37,8 @@ class ReportTest {
   }
 
   private static JsonNode embedded(String html) throws Exception {
-    Matcher m = Pattern.compile("<script type=\"application/json\" id=\"data\">(.*?)</script>", Pattern.DOTALL).matcher(html);
+    Matcher m = Pattern.compile("<script type=\"application/json\" id=\"data\">(.*?)</script>",
+        Pattern.DOTALL).matcher(html);
     assertTrue(m.find());
     return new ObjectMapper().readTree(m.group(1));
   }
@@ -69,13 +70,15 @@ class ReportTest {
     Path file = Files.write(dir.resolve("uji.xlsx"), ExcelReport.render(Report.of(doc)));
     Map<String, String> parts = new HashMap<>();
     try (ZipFile zip = new ZipFile(file.toFile())) {
-      for (ZipEntry e : Collections.list(zip.entries())) parts.put(e.getName(), new String(zip.getInputStream(e).readAllBytes(), StandardCharsets.UTF_8));
+      for (ZipEntry e : Collections.list(zip.entries())) parts
+          .put(e.getName(), new String(zip.getInputStream(e).readAllBytes(), StandardCharsets.UTF_8));
     }
     for (String sheet : new String[] {"Ringkasan", "Temuan", "Tabel 1 (hal 1)", "Rumus yang diperiksa"}) {
       assertTrue(parts.get("xl/workbook.xml").contains("name=\"" + sheet + "\""), sheet);
     }
     String table = parts.get("xl/worksheets/sheet3.xml");
-    assertTrue(table.contains("<v>3666825000.00</v>") || table.contains("<v>3666825000</v>"), "rupiah disimpan sebagai angka");
+    assertTrue(table.contains("<v>3666825000.00</v>") || table.contains("<v>3666825000</v>"),
+        "rupiah disimpan sebagai angka");
     assertTrue(table.contains("<mergeCell "), "judul bertingkat tetap menyatu");
     assertTrue(parts.keySet().stream().anyMatch(n -> n.contains("comments")), "sel yang salah diberi keterangan");
     assertTrue(parts.values().stream().noneMatch(x -> x.contains("<f>")), "isi dokumen tidak boleh menjadi rumus");

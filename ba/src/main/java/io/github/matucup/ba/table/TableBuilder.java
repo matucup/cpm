@@ -2,14 +2,18 @@ package io.github.matucup.ba.table;
 
 import io.github.matucup.ba.vision.Grid;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-/** Menyusun tabel dari kerangka per halaman: mengenali header dan menyambung tabel yang berlanjut ke halaman berikutnya. */
+/**
+ * Menyusun tabel dari kerangka per halaman: mengenali header dan menyambung tabel yang berlanjut ke halaman berikutnya.
+ */
 public final class TableBuilder {
   /** Kata yang lazim ada di judul kolom lampiran progres. */
-  private static final Pattern VOCABULARY = Pattern.compile("\\b(NO|NOMOR|ITEM|URAIAN|DESKRIPSI|DESCRIPTION|PEKERJAAN|SATUAN|SAT|UOM|UNIT"
+  private static final Pattern VOCABULARY =
+      Pattern.compile("\\b(NO|NOMOR|ITEM|URAIAN|DESKRIPSI|DESCRIPTION|PEKERJAAN|SATUAN|SAT|UOM|UNIT"
       + "|VOLUME|VOL|QTY|QUANTITY|KUANTITAS|HARGA|NILAI|BOBOT|WEIGHT|PROGRES|PROGRESS|KEMAJUAN|PRESTASI|REALISASI|RENCANA|DEVIASI"
       + "|BULAN|MINGGU|PERIODE|MONTH|WEEK|KETERANGAN|KET|REMARKS?|KONTRAK|BAGIAN|PENYELESAIAN|SISA|PENGADAAN|TRANSPORTASI|ERECTION"
       + "|PROCUREMENT|TRANSPORT|SCOPE|TOWER|LOKASI|ATK|AMANDEMEN|RP)\\b");
@@ -19,7 +23,8 @@ public final class TableBuilder {
   private TableBuilder() {}
 
   /** Bagian tabel di satu halaman yang header dan isinya sudah dipisahkan. */
-  private record Part(RawTable raw, int head, String title, List<Column> columns, List<List<Table.Heading>> header, List<Row> rows) {}
+  private record Part(RawTable raw, int head, String title, List<Column> columns, List<List<Table.Heading>> header,
+      List<Row> rows) {}
 
   public static List<Table> build(List<RawTable> raws) {
     List<List<Part>> groups = new ArrayList<>();
@@ -81,7 +86,8 @@ public final class TableBuilder {
       List<Table.Heading> line = new ArrayList<>();
       for (int i = 0; i < g.slots.size(); i++) {
         Grid.Slot s = g.slots.get(i);
-        if (s.r0() == r) line.add(new Table.Heading(raw.cells().get(i).text(), Math.min(s.r1(), head) - r, s.c1() - s.c0()));
+        if (s.r0() == r) line.add(new Table.Heading(raw.cells().get(i).text(), Math.min(s.r1(), head) - r,
+            s.c1() - s.c0()));
       }
       header.add(line);
     }
@@ -95,7 +101,7 @@ public final class TableBuilder {
         line[s.c0()] = raw.cells().get(i);
         filled |= !raw.cells().get(i).blank();
       }
-      if (filled) rows.add(new Row(rows.size(), raw.page(), java.util.Arrays.asList(line)));
+      if (filled) rows.add(new Row(rows.size(), raw.page(), Arrays.asList(line)));
     }
     return new Part(raw, head - title, caption.toString(), columns, header, rows);
   }
@@ -237,7 +243,7 @@ public final class TableBuilder {
   /** Letak tepi kiri tiap kolom, relatif terhadap lebar tabel. */
   private static double[] edges(Grid g) {
     double[] out = new double[g.cols];
-    java.util.Arrays.fill(out, Double.NaN);
+    Arrays.fill(out, Double.NaN);
     for (Grid.Slot s : g.slots) out[s.c0()] = (s.box().x0() - g.box.x0()) / (double) g.box.width();
     return out;
   }

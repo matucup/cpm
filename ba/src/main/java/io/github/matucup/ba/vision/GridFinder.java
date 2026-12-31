@@ -8,10 +8,11 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
- * Menemukan tabel dari garis-garisnya. Cara ini sama untuk PDF digital dan pindaian, dan tidak bergantung pada AI: letak
- * baris dan kolom harus pasti, karena salah kolom berarti salah hitung.
+ * Menemukan tabel dari garis-garisnya. Cara ini sama untuk PDF digital dan pindaian, dan tidak bergantung pada AI:
+ * letak baris dan kolom harus pasti, karena salah kolom berarti salah hitung.
  */
 public final class GridFinder {
   private final Ink ink;
@@ -41,8 +42,9 @@ public final class GridFinder {
       skeletons.add(s);
       tables.add(f);
     }
-    // Garis dihapus setelah semua kerangka selesai, karena pemeriksaan tepi sel masih membutuhkannya. Yang dihapus hanya garis
-    // yang membentuk tabel: deretan angka tebal yang rapat bisa mirip garis, dan menghapusnya berarti menghilangkan angka.
+    // Garis dihapus setelah semua kerangka selesai, karena pemeriksaan tepi sel masih membutuhkannya. Yang dihapus
+    // hanya garis yang membentuk tabel: deretan angka tebal yang rapat bisa mirip garis, dan menghapusnya berarti
+    // menghilangkan angka.
     for (Frame f : tables) {
       erase(f.across, true);
       erase(f.down, false);
@@ -93,13 +95,15 @@ public final class GridFinder {
       for (int i = rowStart[y]; i < rowStart[y + 1]; i++) {
         for (int back = 1; back <= 2 && y - back >= 0; back++) {
           for (int j = rowStart[y - back]; j < rowStart[y - back + 1]; j++) {
-            if (runs.get(i).from <= runs.get(j).to + gap && runs.get(j).from <= runs.get(i).to + gap) union(parent, i, j);
+            if (runs.get(i).from <= runs.get(j).to + gap && runs.get(j).from <= runs.get(i).to + gap) union(parent, i,
+                j);
           }
         }
       }
     }
     Map<Integer, List<Run>> groups = new HashMap<>();
-    for (int i = 0; i < runs.size(); i++) groups.computeIfAbsent(root(parent, i), k -> new ArrayList<>()).add(runs.get(i));
+    for (int i = 0; i < runs.size(); i++) groups.computeIfAbsent(root(parent, i),
+        k -> new ArrayList<>()).add(runs.get(i));
     List<Segment> out = new ArrayList<>();
     for (List<Run> group : groups.values()) {
       Segment s = segment(group);
@@ -119,7 +123,8 @@ public final class GridFinder {
     long area = runs.stream().mapToLong(Run::ink).sum();
     long reach = runs.stream().mapToLong(r -> r.to - r.from + 1).sum();
     double thickness = area / (double) (to - from + 1);
-    // Bidang gelap (logo, latar judul) bukan garis. Garis tebal selalu padat; yang tebal tetapi bercelah adalah tulisan.
+    // Bidang gelap (logo, latar judul) bukan garis. Garis tebal selalu padat; yang tebal tetapi bercelah adalah
+    // tulisan.
     if (thickness > px(0.045) || thickness > px(0.014) && area < 0.94 * reach) return null;
     int step = px(0.25);
     int n = Math.max(1, (to - from + step) / step);
@@ -240,8 +245,10 @@ public final class GridFinder {
     Arrays.setAll(parent, i -> i);
     for (int r = 0; r < rows; r++) {
       for (int c = 0; c < cols; c++) {
-        if (c + 1 < cols && !edge(xs.get(c + 1), ys.get(r), ys.get(r + 1), false)) union(parent, r * cols + c, r * cols + c + 1);
-        if (r + 1 < rows && !edge(ys.get(r + 1), xs.get(c), xs.get(c + 1), true)) union(parent, r * cols + c, (r + 1) * cols + c);
+        if (c + 1 < cols && !edge(xs.get(c + 1), ys.get(r), ys.get(r + 1), false)) union(parent, r * cols + c,
+            r * cols + c + 1);
+        if (r + 1 < rows && !edge(ys.get(r + 1), xs.get(c), xs.get(c + 1), true)) union(parent, r * cols + c,
+            (r + 1) * cols + c);
       }
     }
     int[] group = new int[parent.length];
@@ -278,8 +285,8 @@ public final class GridFinder {
   }
 
   /**
-   * Apakah garis {@code rule} benar-benar tergambar di antara dua batas. Goresan huruf bisa kebetulan berada di tempat yang
-   * sama, jadi tintanya harus lurus dan nyaris tidak terputus.
+   * Apakah garis {@code rule} benar-benar tergambar di antara dua batas. Goresan huruf bisa kebetulan berada di tempat
+   * yang sama, jadi tintanya harus lurus dan nyaris tidak terputus.
    */
   private boolean edge(Rule rule, Rule a, Rule b, boolean across) {
     int inset = px(0.012);
@@ -317,7 +324,7 @@ public final class GridFinder {
     }
 
     Grid fill() {
-      Map<Integer, int[]> extent = new java.util.TreeMap<>();
+      Map<Integer, int[]> extent = new TreeMap<>();
       for (int i = 0; i < group.length; i++) {
         int r = i / cols;
         int c = i % cols;

@@ -12,14 +12,15 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
-import java.net.http.HttpResponse;
+import java.net.http.HttpRequest;
 import java.net.http.HttpResponse.BodyHandlers;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.BiConsumer;
@@ -44,7 +45,8 @@ public final class Ollama {
   private static final ObjectMapper JSON = new ObjectMapper();
 
   private final URI base;
-  private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).proxy(HttpClient.Builder.NO_PROXY)
+  private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
+      .proxy(HttpClient.Builder.NO_PROXY)
       .connectTimeout(Duration.ofSeconds(5)).build();
 
   public Ollama(String address) {
@@ -78,7 +80,8 @@ public final class Ollama {
   /** Model yang terpasang, atau null bila Ollama tidak berjalan. */
   public List<Model> models() {
     try {
-      HttpResponse<byte[]> r = http.send(request("/api/tags").timeout(Duration.ofSeconds(10)).GET().build(), BodyHandlers.ofByteArray());
+      HttpResponse<byte[]> r = http.send(request("/api/tags").timeout(Duration.ofSeconds(10)).GET().build(),
+          BodyHandlers.ofByteArray());
       if (r.statusCode() != 200) return null;
       List<Model> out = new ArrayList<>();
       for (JsonNode m : JSON.readTree(r.body()).path("models")) {
@@ -98,7 +101,8 @@ public final class Ollama {
 
   /** Ollama versi lama tidak mencantumkan kemampuan model di daftarnya. */
   private JsonNode abilities(String name) throws IOException, InterruptedException {
-    HttpResponse<byte[]> r = http.send(post("/api/show", JSON.createObjectNode().put("model", name)).timeout(Duration.ofSeconds(10)).build(),
+    ObjectNode body = JSON.createObjectNode().put("model", name);
+    HttpResponse<byte[]> r = http.send(post("/api/show", body).timeout(Duration.ofSeconds(10)).build(),
         BodyHandlers.ofByteArray());
     return r.statusCode() == 200 ? JSON.readTree(r.body()).path("capabilities") : JSON.createArrayNode();
   }
@@ -108,10 +112,13 @@ public final class Ollama {
     return false;
   }
 
-  /** Model terbaik di antara yang terpasang, atau null. Qwen didahulukan, lalu yang lebih besar tetapi masih wajar untuk laptop. */
+  /**
+   * Model terbaik di antara yang terpasang, atau null. Qwen didahulukan, lalu yang lebih besar tetapi masih wajar untuk
+   * laptop.
+   */
   public static Model best(List<Model> models) {
     if (models == null) return null;
-    return models.stream().filter(m -> m.vision() && m.qwen()).min(java.util.Comparator
+    return models.stream().filter(m -> m.vision() && m.qwen()).min(Comparator
         .comparingInt((Model m) -> SUGGESTED.contains(m.name()) ? SUGGESTED.indexOf(m.name()) : SUGGESTED.size())
         .thenComparingLong(Model::bytes)).orElse(null);
   }
@@ -137,13 +144,15 @@ public final class Ollama {
         images.add(Base64.getEncoder().encodeToString(image.png()));
       }
       // Bawaan Qwen3.5 menghukum token yang berulang; untuk menyalin "0,000000" itu justru membuat angkanya salah.
-      body.putObject("options").put("temperature", 0).put("seed", 1).put("presence_penalty", 0).put("frequency_penalty", 0)
+      body.putObject("options").put("temperature", 0).put("seed", 1).put("presence_penalty", 0)
+          .put("frequency_penalty", 0)
           .put("repeat_penalty", 1).put("num_ctx", 8192).put("num_predict", maxTokens);
       StringBuilder answer = new StringBuilder();
       try {
         stream("/api/chat", body, cancel, line -> answer.append(line.path("message").path("content").asText("")));
       } catch (Stuck e) {
-        // Jawaban sejauh ini tetap dikembalikan; pembaca akan melihat bahwa isinya tidak lengkap dan mengulang per bagian.
+        // Jawaban sejauh ini tetap dikembalikan; pembaca akan melihat bahwa isinya tidak lengkap dan mengulang per
+        // bagian.
       }
       return answer.toString();
     };
@@ -194,7 +203,8 @@ public final class Ollama {
       cancel.check();
     } catch (IOException e) {
       cancel.check();
-      throw new BaException("Sambungan ke Ollama terputus (" + base + "). Pastikan Ollama masih berjalan, lalu coba lagi.", e);
+      throw new BaException("Sambungan ke Ollama terputus (" + base
+          + "). Pastikan Ollama masih berjalan, lalu coba lagi.", e);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       throw new BaException("Dihentikan.", e);
@@ -207,9 +217,13 @@ public final class Ollama {
     String e = error.toLowerCase(Locale.ROOT);
     if (e.contains("repeat limit")) return new Stuck(error);
     if (e.contains("not found")) {
-      return new BaException("Model " + model + " belum terpasang di Ollama. Unduh dulu lewat aplikasi ini atau dengan: ollama pull " + model);
+      return new BaException("Model " + model
+          + " belum terpasang di Ollama. Unduh dulu lewat aplikasi ini atau dengan: ollama pull " + model);
     }
-    if (e.contains("memory")) return new BaException("Memori komputer tidak cukup untuk " + model + ". Tutup aplikasi lain atau pilih model yang lebih kecil.");
+    if (e.contains("memory")) {
+      return new BaException("Memori komputer tidak cukup untuk " + model
+          + ". Tutup aplikasi lain atau pilih model yang lebih kecil.");
+    }
     return new BaException("Ollama menolak permintaan: " + error);
   }
 

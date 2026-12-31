@@ -4,13 +4,14 @@ import io.github.matucup.ba.check.Relation.Verdict;
 import io.github.matucup.ba.table.Cell;
 import io.github.matucup.ba.table.Column;
 import io.github.matucup.ba.table.Num;
-import io.github.matucup.ba.table.Role;
 import io.github.matucup.ba.table.Role.Basis;
 import io.github.matucup.ba.table.Role.Measure;
 import io.github.matucup.ba.table.Role.Period;
+import io.github.matucup.ba.table.Role;
 import io.github.matucup.ba.table.Row;
 import io.github.matucup.ba.table.Table;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -48,7 +49,10 @@ final class Rulebook {
     return r != null && c != null && r.number(c.index) != null;
   }
 
-  /** Kolom dengan arti tertentu. Versi BoQ yang sama diutamakan; kolom tanpa versi boleh dipakai bila hanya itu yang ada. */
+  /**
+   * Kolom dengan arti tertentu. Versi BoQ yang sama diutamakan; kolom tanpa versi boleh dipakai bila hanya itu yang
+   * ada.
+   */
   private Column find(Measure m, Period p, Basis b, Role like) {
     Column loose = null;
     int spare = 0;
@@ -111,7 +115,8 @@ final class Rulebook {
     Column before = find(r.measure(), Period.PREVIOUS, r.basis(), r);
     Column now = find(r.measure(), Period.CURRENT, r.basis(), r);
     if (before == null || now == null) return;
-    Rule rule = new Rule("kumulatif:" + c.index, r.measure().text + " s.d. periode ini = s.d. periode lalu + periode ini", true);
+    Rule rule = new Rule("kumulatif:" + c.index,
+        r.measure().text + " s.d. periode ini = s.d. periode lalu + periode ini", true);
     for (Row row : t.rows) {
       if (!has(row, c)) continue;
       // Sel yang sengaja dikosongkan pada salah satu periode berarti nol.
@@ -147,7 +152,8 @@ final class Rulebook {
     if (r.period() != Period.REMAINING) return;
     Column done = find(r.measure(), Period.CUMULATIVE, r.basis(), r);
     if (done == null) return;
-    Column whole = r.measure() == Measure.PROGRESS && r.basis() == Basis.CONTRACT ? find(Measure.WEIGHT, Period.NONE, Basis.CONTRACT, r)
+    Column whole = r.measure() == Measure.PROGRESS && r.basis() == Basis.CONTRACT
+        ? find(Measure.WEIGHT, Period.NONE, Basis.CONTRACT, r)
         : find(r.measure(), Period.NONE, r.basis(), r);
     Rule rule = new Rule("sisa:" + c.index, "Sisa = seluruhnya − yang sudah dikerjakan", true);
     for (Row row : t.rows) {
@@ -164,7 +170,8 @@ final class Rulebook {
   private void parts(Column c) {
     Role r = c.role;
     if (!r.part().equals("total") || r.measure() == Measure.VOLUME || r.basis() == Basis.ITEM) return;
-    List<Column> parts = t.columns.stream().filter(x -> x.role.is(r.measure(), r.period(), r.basis()) && x.role.variant().equals(r.variant())
+    List<Column> parts = t.columns.stream()
+        .filter(x -> x.role.is(r.measure(), r.period(), r.basis()) && x.role.variant().equals(r.variant())
         && !x.role.part().isEmpty() && !x.role.part().equals("total")).toList();
     if (parts.size() < 2 || parts.stream().map(x -> x.role.part()).distinct().count() != parts.size()) return;
     Rule rule = new Rule("bagian:" + c.index, "Total = pengadaan + transportasi + pemasangan", true);
@@ -176,7 +183,8 @@ final class Rulebook {
 
   private void amount(Column c) {
     Role r = c.role;
-    Column price = t.columns.stream().filter(x -> x.role.measure() == Measure.PRICE && x.role.variant().equals(r.variant())).findFirst()
+    Column price = t.columns.stream().filter(x -> x.role.measure() == Measure.PRICE
+        && x.role.variant().equals(r.variant())).findFirst()
         .orElseGet(() -> single(Measure.PRICE));
     Column volume = find(Measure.VOLUME, r.period(), Basis.NONE, r);
     if (price != null && volume != null) {
@@ -200,7 +208,7 @@ final class Rulebook {
 
   private static List<Cell> list(Cell... cells) {
     List<Cell> out = new ArrayList<>();
-    java.util.Collections.addAll(out, cells);
+    Collections.addAll(out, cells);
     return out;
   }
 
@@ -211,7 +219,8 @@ final class Rulebook {
       if (amount == null || !has(grand, amount)) return;
       Rule rule = new Rule("bobot:" + c.index, "Bobot terhadap kontrak = jumlah harga ÷ total harga × 100", false);
       for (Row row : t.rows) {
-        if (row != grand && row.kind != Row.Kind.OTHER) product(rule, c, row, 100, list(at(row, amount)), list(at(grand, amount)));
+        if (row != grand && row.kind != Row.Kind.OTHER) product(rule, c, row, 100, list(at(row, amount)),
+            list(at(grand, amount)));
       }
       return;
     }
@@ -219,7 +228,8 @@ final class Rulebook {
     if (base == null) return;
     Rule rule = new Rule("bobot:" + c.index, "Bobot terhadap bagian = nilai baris ÷ nilai bagiannya × 100", false);
     for (Row row : t.rows) {
-      if (row.kind == Row.Kind.ITEM && root(row) != row) product(rule, c, row, 100, list(at(row, base)), list(at(root(row), base)));
+      if (row.kind == Row.Kind.ITEM && root(row) != row) product(rule, c, row, 100, list(at(row, base)),
+          list(at(root(row), base)));
     }
   }
 
@@ -232,14 +242,16 @@ final class Rulebook {
     switch (r.basis()) {
       case ITEM -> {
         if (volume != null && planned != null) {
-          Rule rule = new Rule("volume:" + c.index, "Progres item = volume " + r.period().text + " ÷ volume kontrak × 100", false);
+          Rule rule = new Rule("volume:" + c.index,
+              "Progres item = volume " + r.period().text + " ÷ volume kontrak × 100", false);
           for (Row row : t.rows) {
             if (row.kind == Row.Kind.ITEM) product(rule, c, row, 100, list(at(row, volume)), list(at(row, planned)));
           }
         }
         Column share = find(Measure.PROGRESS, r.period(), Basis.CONTRACT, r);
         if (share != null && weight != null && share.index < c.index) {
-          Rule rule = new Rule("item:" + c.index, "Progres item = progres terhadap kontrak ÷ bobot kontrak × 100", false);
+          Rule rule = new Rule("item:" + c.index, "Progres item = progres terhadap kontrak ÷ bobot kontrak × 100",
+              false);
           for (Row row : t.rows) product(rule, c, row, 100, list(at(row, share)), list(at(row, weight)));
         }
         if (share == null && weight != null) average(c, weight);
@@ -251,16 +263,19 @@ final class Rulebook {
           Rule rule = new Rule("prestasi:" + c.index, "Progres terhadap kontrak = bobot × progres item ÷ 100", false);
           for (Row row : t.rows) product(rule, c, row, 0.01, list(at(row, weight), at(row, item)), List.of());
         } else if (item == null && volume != null && planned != null) {
-          Rule rule = new Rule("prestasi:" + c.index, "Progres terhadap kontrak = bobot × volume " + r.period().text + " ÷ volume kontrak", false);
+          Rule rule = new Rule("prestasi:" + c.index,
+              "Progres terhadap kontrak = bobot × volume " + r.period().text + " ÷ volume kontrak", false);
           for (Row row : t.rows) {
-            if (row.kind == Row.Kind.ITEM) product(rule, c, row, 1, list(at(row, weight), at(row, volume)), list(at(row, planned)));
+            if (row.kind == Row.Kind.ITEM) product(rule, c, row, 1, list(at(row, weight), at(row, volume)),
+                list(at(row, planned)));
           }
         }
       }
       case SECTION -> {
         Column share = find(Measure.PROGRESS, r.period(), Basis.CONTRACT, r);
         if (share == null || weight == null) return;
-        Rule rule = new Rule("seksi:" + c.index, "Progres terhadap bagian = progres terhadap kontrak ÷ bobot bagiannya × 100", false);
+        Rule rule = new Rule("seksi:" + c.index,
+            "Progres terhadap bagian = progres terhadap kontrak ÷ bobot bagiannya × 100", false);
         for (Row row : t.rows) {
           if (row.kind == Row.Kind.ITEM) product(rule, c, row, 100, list(at(row, share)), list(at(root(row), weight)));
         }
@@ -291,7 +306,9 @@ final class Rulebook {
 
   // ---------------------------------------------------------------- menurun
 
-  /** Sel yang mewakili nilai sebuah baris: nilainya sendiri, atau nilai rinciannya bila baris itu tidak berisi angka. */
+  /**
+   * Sel yang mewakili nilai sebuah baris: nilainya sendiri, atau nilai rinciannya bila baris itu tidak berisi angka.
+   */
   private static List<Cell> effective(Row r, Column c) {
     if (has(r, c)) return List.of(r.cell(c.index));
     List<Cell> cells = new ArrayList<>();
@@ -341,7 +358,8 @@ final class Rulebook {
       int start = from;
       List<Row> block = t.rows.stream().filter(x -> x.index >= start && x.index < r.index && x.kind == Row.Kind.ITEM
           && (x.parent == null || x.parent.index < start)).toList();
-      List<Row> roots = t.rows.stream().filter(x -> x.index < r.index && x.kind == Row.Kind.ITEM && x.parent == null).toList();
+      List<Row> roots = t.rows.stream().filter(x -> x.index < r.index && x.kind == Row.Kind.ITEM && x.parent == null)
+          .toList();
       boolean whole = name.startsWith("GRAND") || name.contains("KESELURUHAN");
       if (!whole) sets.put("blok", block);
       sets.put("semua", roots);
@@ -366,7 +384,8 @@ final class Rulebook {
           add(sum);
         }
       }
-      boolean covers = best.equals("semua") || best.equals("subtotal") || best.equals("blok") && block.size() == roots.size();
+      boolean covers = best.equals("semua") || best.equals("subtotal") || best.equals("blok")
+          && block.size() == roots.size();
       if (covers && grand == null) grand = r;
       if (best.equals("blok") || best.equals("bernama")) subtotals.add(r);
       from = r.index + 1;
@@ -409,10 +428,12 @@ final class Rulebook {
       if (c.role.measure() != Measure.AMOUNT || !has(r, c) || !has(base, c)) continue;
       if (m.find(0)) {
         double rate = Double.parseDouble(m.group(1).replace(',', '.'));
-        Relation full = Relation.product(new Rule("ppn", "PPN = " + m.group(1) + "% × jumlah", true), r, c, r.cell(c.index), rate / 100,
+        Relation full = Relation.product(new Rule("ppn", "PPN = " + m.group(1) + "% × jumlah", true), r, c,
+            r.cell(c.index), rate / 100,
             List.of(base.cell(c.index)), List.of());
         // Sejak 2025 PPN 12% dihitung dari 11/12 nilai, sehingga besarnya tetap 11%.
-        Relation reduced = Relation.product(new Rule("ppn", "PPN = " + m.group(1) + "% × 11/12 × jumlah", true), r, c, r.cell(c.index),
+        Relation reduced = Relation.product(new Rule("ppn", "PPN = " + m.group(1) + "% × 11/12 × jumlah", true), r, c,
+            r.cell(c.index),
             rate / 100 * 11 / 12, List.of(base.cell(c.index)), List.of());
         add(rate == 12 && reduced.verdict() == Verdict.MATCH ? reduced : full);
       }
@@ -431,7 +452,8 @@ final class Rulebook {
         Relation sum = Relation.sum(rule, r, c, r.cell(c.index), in);
         if (sum.verdict() == Verdict.WRONG && c.role.measure() == Measure.WEIGHT) {
           // Bobot rincian kadang dihitung terhadap induknya sendiri, sehingga jumlahnya 100.
-          Relation relative = Relation.total(new Rule("relatif", "Bobot rincian terhadap induknya berjumlah 100", true), r, c, 100, in);
+          Relation relative = Relation.total(new Rule("relatif", "Bobot rincian terhadap induknya berjumlah 100", true),
+              r, c, 100, in);
           if (relative.verdict() == Verdict.MATCH) {
             add(relative);
             continue;
@@ -446,24 +468,27 @@ final class Rulebook {
   private void hundred() {
     for (Column c : t.columns) {
       Role r = c.role;
-      if (!r.is(Measure.WEIGHT, Period.NONE, Basis.CONTRACT) || !r.part().isEmpty() && !r.part().equals("total")) continue;
+      if (!r.is(Measure.WEIGHT, Period.NONE, Basis.CONTRACT) || !r.part().isEmpty()
+          && !r.part().equals("total")) continue;
       List<Row> roots = t.rows.stream().filter(x -> x.kind == Row.Kind.ITEM && x.parent == null).toList();
       List<Cell> in = has(grand, c) ? List.of(grand.cell(c.index)) : effective(roots, c);
       if (in.isEmpty() || in.size() == 1 && !has(grand, c)) continue;
-      Relation all = Relation.total(new Rule("seratus:" + c.index, "Jumlah bobot = 100", true), grand == null ? roots.get(roots.size() - 1) : grand, c, 100, in);
+      Relation all = Relation.total(new Rule("seratus:" + c.index, "Jumlah bobot = 100", true), grand == null
+          ? roots.get(roots.size() - 1) : grand, c, 100, in);
       // Lampiran yang hanya memuat sebagian pekerjaan tidak akan pernah berjumlah 100.
       if (Math.abs(all.expected().doubleValue() - 100) < 5) add(all);
     }
   }
 
   /**
-   * Lampiran BAPP sering hanya mencantumkan progres terhadap kontrak dan progres per lingkup, tanpa bobotnya. Bobot itu tetap bisa dihitung
-   * balik dari keduanya, dan jumlahnya harus 100.
+   * Lampiran BAPP sering hanya mencantumkan progres terhadap kontrak dan progres per lingkup, tanpa bobotnya. Bobot itu
+   * tetap bisa dihitung balik dari keduanya, dan jumlahnya harus 100.
    */
   private void implied() {
     for (Column c : t.columns) {
       Role r = c.role;
-      if (r.measure() != Measure.PROGRESS || r.basis() != Basis.CONTRACT || find(Measure.WEIGHT, Period.NONE, Basis.CONTRACT, r) != null) continue;
+      if (r.measure() != Measure.PROGRESS || r.basis() != Basis.CONTRACT
+          || find(Measure.WEIGHT, Period.NONE, Basis.CONTRACT, r) != null) continue;
       Column item = find(Measure.PROGRESS, r.period(), Basis.ITEM, r);
       if (item == null) continue;
       List<Cell> pairs = new ArrayList<>();
@@ -476,7 +501,8 @@ final class Rulebook {
         last = row;
       }
       if (pairs.size() < 4) continue;
-      Relation all = Relation.shares(new Rule("tersirat:" + c.index, "Bobot yang tersirat (progres kontrak ÷ progres item) berjumlah 100", true),
+      Relation all = Relation.shares(new Rule("tersirat:" + c.index,
+          "Bobot yang tersirat (progres kontrak ÷ progres item) berjumlah 100", true),
           grand == null ? last : grand, c, 100, pairs);
       if (Math.abs(all.expected().doubleValue() - 100) < 5) add(all);
     }

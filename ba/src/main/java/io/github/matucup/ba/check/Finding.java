@@ -19,8 +19,10 @@ import java.util.List;
  * @param group penanda temuan sejenis pada kolom yang sama, atau kosong
  * @param consequence true bila selisihnya hanya terbawa dari temuan lain
  */
-public record Finding(Kind kind, int row, int column, String place, String written, String expected, String difference, String formula,
-    String arithmetic, String reason, String impact, List<Ref> cells, int evidence, Trust trust, String group, boolean consequence) {
+public record Finding(Kind kind, int row, int column, String place, String written, String expected, String difference,
+    String formula,
+    String arithmetic, String reason, String impact, List<Ref> cells, int evidence, Trust trust, String group,
+    boolean consequence) {
 
   public enum Kind {
     /** Hasil hitungnya berbeda di luar batas pembulatan. */
@@ -45,4 +47,36 @@ public record Finding(Kind kind, int row, int column, String place, String writt
 
   /** Letak satu sel: nomor baris data dan nomor kolom, mulai dari 0. */
   public record Ref(int row, int column) {}
+
+  /** Temuan tanpa penjelasan; dilengkapi dengan metode-metode di bawah. */
+  static Finding of(Kind kind, Ref at, String place, String written, String expected, String difference) {
+    return new Finding(kind, at.row, at.column, place, written, expected, difference, "", "", "", "", List.of(at), 1,
+        Trust.CERTAIN, "", false);
+  }
+
+  Finding computed(String formula, String arithmetic) {
+    return new Finding(kind, row, column, place, written, expected, difference, formula, arithmetic, reason, impact,
+        cells, evidence, trust, group, consequence);
+  }
+
+  Finding because(String reason, String impact) {
+    return new Finding(kind, row, column, place, written, expected, difference, formula, arithmetic, reason, impact,
+        cells, evidence, trust, group, consequence);
+  }
+
+  Finding shownBy(List<Ref> cells, int evidence, Trust trust) {
+    return new Finding(kind, row, column, place, written, expected, difference, formula, arithmetic, reason, impact,
+        cells, evidence, trust, group, consequence);
+  }
+
+  Finding in(String group) {
+    return new Finding(kind, row, column, place, written, expected, difference, formula, arithmetic, reason, impact,
+        cells, evidence, trust, group, consequence);
+  }
+
+  /** Temuan yang sama, ditandai hanya terbawa dari kesalahan di baris lain. */
+  Finding carriedFrom(String origin) {
+    return new Finding(kind, row, column, place, written, expected, difference, formula, arithmetic,
+        "Selisihnya terbawa dari baris “" + origin + "”.", impact, cells, evidence, trust, group, true);
+  }
 }

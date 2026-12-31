@@ -3,6 +3,7 @@ package io.github.matucup.ba.table;
 import io.github.matucup.ba.table.Role.Measure;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.Iterator;
 import java.util.List;
@@ -44,7 +45,8 @@ public final class Outline {
       if (m != Measure.LABEL && m != Measure.NUMBER && m != Measure.OTHER) continue;
       String text = cell.text().replaceAll("\\s+", " ").strip();
       boolean own = c < label || cell.span > 1 || words.isEmpty();
-      if (r.number.isEmpty() && words.isEmpty() && own && NUMBERING.matcher(text).matches() && !(c == label && cell.span == 1)) {
+      if (r.number.isEmpty() && words.isEmpty() && own && NUMBERING.matcher(text).matches()
+          && !(c == label && cell.span == 1)) {
         r.number = text.replaceAll("[.)]+$", "").replaceAll("^\\(", "");
       } else {
         words.add(text);
@@ -112,7 +114,8 @@ public final class Outline {
       for (Row o : open) {
         String[] p = parts(o.number);
         if (p.length < parts.length && prefix(p, parts)) return popTo(open, o);
-        if (p.length == parts.length && prefix(java.util.Arrays.copyOf(p, p.length - 1), parts)) return sibling(open, o);
+        if (p.length == parts.length && prefix(Arrays.copyOf(p, p.length - 1), parts)) return sibling(open,
+            o);
       }
       for (Row o : open) {
         if (parts(o.number).length == parts.length) return sibling(open, o);
@@ -159,7 +162,8 @@ public final class Outline {
     if (s.length() > 1) return roman;
     for (Iterator<Row> it = open.iterator(); it.hasNext();) {
       String before = it.next().number;
-      if (parts(before).length > 1 || Character.isDigit(before.charAt(0)) || Character.isUpperCase(before.charAt(0)) != upper) continue;
+      if (parts(before).length > 1 || Character.isDigit(before.charAt(0))
+          || Character.isUpperCase(before.charAt(0)) != upper) continue;
       String b = before.toUpperCase(Locale.ROOT);
       if (b.length() == 1 && b.charAt(0) + 1 == s.charAt(0) && !b.matches("[IVXL]")) return letter;
     }

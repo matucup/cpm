@@ -8,6 +8,9 @@ Aplikasi ini membaca file Microsoft Project (`.mpp`), lalu:
 
 ![Ringkasan hasil evaluasi](docs/ringkasan.png)
 
+> **Aplikasi kedua di repositori ini:** [Cek BA](ba) membaca lampiran progres berita acara (termasuk hasil pindai, dengan Qwen
+> lokal) dan memeriksa apakah hitungannya benar.
+
 ## Mengapa critical path-nya bisa berbeda dari MS Project
 
 MS Project menandai sebuah task kritis bila Total Slack-nya nol. Slack itu ikut berubah karena deadline, constraint,

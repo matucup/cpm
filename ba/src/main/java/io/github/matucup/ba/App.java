@@ -1,5 +1,6 @@
 package io.github.matucup.ba;
 
+import io.github.matucup.ba.agent.Claims;
 import io.github.matucup.ba.agent.Document;
 import io.github.matucup.ba.agent.Inspector;
 import io.github.matucup.ba.agent.Listener;
@@ -177,7 +178,8 @@ public final class App {
         if (!Files.isRegularFile(file)) throw new BaException("file tidak ditemukan.");
         Document doc = new Document(file.getFileName().toString());
         doc.model = chosen == null ? "" : chosen.name();
-        new Inspector(chosen == null ? null : client.with(chosen), console(), new Cancel()).run(Files.readAllBytes(file), doc, pages);
+        new Inspector(chosen == null ? null : client.with(chosen), console(),
+            new Cancel()).run(Files.readAllBytes(file), doc, pages);
         Report report = Report.of(doc);
         String name = baseName(file);
         Files.writeString(out.resolve(name + ".html"), HtmlPage.report(Report.of(doc, true)));
@@ -198,7 +200,8 @@ public final class App {
     if (models == null) return null;
     if (name == null) return Ollama.best(models);
     return models.stream().filter(m -> m.name().equals(name) || m.name().equals(name + ":latest")).findFirst()
-        .orElseThrow(() -> new IllegalArgumentException("Model " + name + " belum terpasang. Jalankan: ollama pull " + name));
+        .orElseThrow(() -> new IllegalArgumentException("Model " + name + " belum terpasang. Jalankan: ollama pull "
+        + name));
   }
 
   private static Listener console() {
@@ -221,12 +224,16 @@ public final class App {
     doc.notes.forEach(n -> System.out.println("  Catatan: " + n));
     for (int i = 0; i < doc.audits().size(); i++) {
       var audit = doc.audits().get(i);
-      System.out.println("  Tabel " + (i + 1) + ": " + audit.matched() + " dari " + audit.checked() + " hubungan hitung cocok");
+      System.out.println("  Tabel " + (i + 1) + ": " + audit.matched() + " dari " + audit.checked()
+          + " hubungan hitung cocok");
       for (Finding f : audit.findings()) {
-        System.out.println("    - " + f.place() + ": tertulis " + f.written() + (f.expected().isEmpty() ? "" : ", seharusnya " + f.expected())
+        String expected = f.expected().isEmpty() ? ""
+            : (f.kind() == Finding.Kind.LIMIT ? ", batasnya " : ", seharusnya ") + f.expected();
+        System.out.println("    - " + f.place() + ": tertulis " + f.written() + expected
             + (f.reason().isEmpty() ? "" : ". " + f.reason()));
       }
     }
+    Claims.compare(doc).forEach(c -> System.out.println("  " + (c.match() ? "Cocok: " : "TIDAK COCOK: ") + c.note()));
   }
 
   private static String baseName(Path file) {

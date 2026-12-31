@@ -24,11 +24,13 @@ class GridFinderTest {
 
   /** Letak dan lebar gabungan setiap sel, tanpa isinya. */
   private static Map<String, Boolean> shape(Grid g) {
-    return g.slots.stream().collect(Collectors.toMap(s -> s.r0() + "," + s.c0() + "," + s.r1() + "," + s.c1(), Grid.Slot::empty));
+    return g.slots.stream().collect(Collectors.toMap(s -> s.r0() + "," + s.c0() + "," + s.r1() + "," + s.c1(),
+        Grid.Slot::empty));
   }
 
   private static Map<String, Boolean> shape(SampleBa.Layout t) {
-    return t.cells().stream().collect(Collectors.toMap(d -> d.row() + "," + d.col() + "," + (d.row() + d.rowSpan()) + "," + (d.col() + d.colSpan()),
+    return t.cells().stream().collect(Collectors.toMap(d -> d.row() + "," + d.col() + "," + (d.row() + d.rowSpan())
+        + "," + (d.col() + d.colSpan()),
         d -> d.text().isEmpty()));
   }
 
@@ -40,19 +42,22 @@ class GridFinderTest {
     assertEquals(-tilt, angle, 0.06, "kemiringan terukur");
     List<Grid> grids = find(page.rotate(angle), dpi, 0.18);
     assertEquals(1, grids.size());
-    assertEquals(shape(SampleBa.attachment(SampleBa.body(true))), shape(grids.get(0)), "sel, sel gabungan, dan sel kosong sama persis");
+    assertEquals(shape(SampleBa.attachment(SampleBa.body(true))), shape(grids.get(0)),
+        "sel, sel gabungan, dan sel kosong sama persis");
   }
 
   /**
-   * Pada huruf kecil, deretan angka tebal nyaris menyambung seperti garis dan pernah ikut terhapus bersama garis tabel. Angkanya ditiru
-   * dengan balok supaya tidak bergantung pada font yang terpasang: 9 piksel tinta, celah 2 piksel, dan celah 4 piksel di pemisah ribuan.
+   * Pada huruf kecil, deretan angka tebal nyaris menyambung seperti garis dan pernah ikut terhapus bersama garis tabel.
+   * Angkanya ditiru dengan balok supaya tidak bergantung pada font yang terpasang: 9 piksel tinta, celah 2 piksel, dan
+   * celah 4 piksel di pemisah ribuan.
    */
   @Test void closelyPackedDigitsAreNotErasedAsRules() {
     Gray page = draw(1500, 460, g -> {
       for (int c = 0; c < 6; c++) g.drawLine(40 + 280 * c, 40, 40 + 280 * c, 420);
       for (int r = 0; r < 9; r++) g.drawLine(40, 40 + 47 * r, 1440, 40 + 47 * r);
       for (int r = 0; r < 8; r++) {
-        for (int c = 0; c < 5; c++) for (int d = 0, x = 80 + 280 * c; d < 15; d++, x += d % 3 == 0 ? 13 : 11) g.fillRect(x, 58 + 47 * r, 9, 12);
+        for (int c = 0; c < 5; c++) for (int d = 0, x = 80 + 280 * c; d < 15; d++,
+            x += d % 3 == 0 ? 13 : 11) g.fillRect(x, 58 + 47 * r, 9, 12);
       }
     });
     Grid grid = find(page, 300, 0.18).get(0);
@@ -83,7 +88,8 @@ class GridFinderTest {
 
   /** Lampiran BAPP sering tidak punya garis di antara baris datanya. */
   @Test void rowsWithoutRulesBetweenThemAreSeparated() {
-    String[][] text = {{"NO", "URAIAN", "PROGRES", "PARSIAL"}, {"1", "Material", "61,2345", "80,1234"}, {"2", "Transport", "3,4567", "90,1234"},
+    String[][] text = {{"NO", "URAIAN", "PROGRES", "PARSIAL"}, {"1", "Material", "61,2345", "80,1234"},
+        {"2", "Transport", "3,4567", "90,1234"},
         {"3", "Erection", "1,2345", "12,3456"}, {"", "TOTAL", "65,9257", ""}};
     Gray page = draw(1100, 420, g -> {
       for (int x : new int[] {50, 150, 550, 800, 1050}) g.drawLine(x, 40, x, 380);
@@ -152,7 +158,8 @@ class GridFinderTest {
   void sidewaysAndUpsideDownScansAreRighted(int turned) throws Exception {
     Gray wide = Gray.of(SampleBa.photocopy(SampleBa.digital(SampleBa.body(true)), 200, 0.7, 5));
     Gray simple = Gray.of(SampleBa.photocopy(SampleBa.letter(), 200, -0.8, 5));
-    for (Gray page : List.of(wide, simple)) assertEquals((4 - turned) % 4, Orientation.quarters(page.turn(turned), 200, 0.18));
+    for (Gray page : List.of(wide, simple)) assertEquals((4 - turned) % 4,
+        Orientation.quarters(page.turn(turned), 200, 0.18));
   }
 
   @Test void turningFourTimesChangesNothing() {
