@@ -137,6 +137,11 @@ jobs:
           MSYS_NO_PATHCONV=1 ./OllamaSetup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
           sleep 10
           powershell -ExecutionPolicy Bypass -File ba/e2e/layar.ps1 tangkapan/desktop-2-ollama-terpasang.png
+          # Pengguna akan menutup jendela sambutan Ollama; Ollama harus tetap berjalan di latar belakang.
+          powershell -Command "Get-Process 'ollama app' | Where-Object MainWindowHandle -ne 0 | ForEach-Object { \$_.CloseMainWindow() }"
+          sleep 8
+          curl --silent --fail --show-error http://127.0.0.1:11434/api/version
+          powershell -ExecutionPolicy Bypass -File ba/e2e/layar.ps1 tangkapan/desktop-3-jendela-ollama-ditutup.png
           wait $LANGKAH
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
