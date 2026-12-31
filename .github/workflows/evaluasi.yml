@@ -1,0 +1,83 @@
+# Mengevaluasi setiap jadwal di folder "jadwal" begitu diunggah.
+# Hasilnya muncul di ringkasan workflow dan sebagai artifact (HTML, Excel, Markdown, JSON).
+name: Evaluasi jadwal
+
+on:
+  push:
+    paths: ['jadwal/**.mpp', 'jadwal/**.mpt', 'jadwal/**.xml']
+  workflow_dispatch:
+    inputs:
+      status-date:
+        description: Status date (contoh 2026-06-30). Kosongkan untuk memakai yang ada di file.
+      target:
+        description: ID task yang dijadikan titik selesai. Kosongkan untuk akhir proyek.
+  workflow_call:
+    inputs:
+      folder:
+        type: string
+        default: jadwal
+      data-fiktif:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  evaluasi:
+    name: Evaluasi DCMA 14
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Cegah jadwal bocor lewat repositori publik
+        if: ${{ !github.event.repository.private && !inputs.data-fiktif }}
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'PESAN'
+          ## Evaluasi dihentikan: repositori ini publik
+
+          Siapa pun bisa melihat file di folder `jadwal` dan laporannya. **File yang baru saja diunggah sudah terlihat publik.**
+
+          1. Ubah repositori menjadi privat: **Settings > General > Danger Zone > Change repository visibility**.
+          2. Jalankan ulang workflow ini.
+
+          Bila repositori harus tetap publik, hapus file tersebut dan pakai Codespaces atau aplikasi Windows. Menghapus file
+          saja tidak menghilangkannya dari riwayat Git.
+          PESAN
+          echo "::error title=Repositori ini publik::Jadwal tidak dievaluasi supaya isinya tidak tersebar. Lihat ringkasan workflow."
+          exit 1
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: Bangun aplikasi
+        run: ./mvnw -B -ntp -q -DskipTests package
+      - name: Evaluasi
+        env:
+          FOLDER: ${{ inputs.folder || 'jadwal' }}
+          STATUS_DATE: ${{ inputs.status-date }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          mapfile -d '' berkas < <(find "$FOLDER" -type f \( -iname '*.mpp' -o -iname '*.mpt' -o -iname '*.xml' \) -print0 | sort -z)
+          if [ "${#berkas[@]}" -eq 0 ]; then
+            echo "::error::Tidak ada file .mpp, .mpt, atau .xml di folder $FOLDER."
+            exit 1
+          fi
+          opsi=(--keluar hasil)
+          [ -z "$STATUS_DATE" ] || opsi+=(--status-date "$STATUS_DATE")
+          [ -z "$TARGET" ] || opsi+=(--target "$TARGET")
+          java -jar target/cpm.jar evaluasi "${berkas[@]}" "${opsi[@]}"
+      - name: Tampilkan ringkasan
+        if: ${{ !cancelled() }}
+        run: |
+          shopt -s nullglob
+          # GitHub membatasi ringkasan 1 MB.
+          for f in hasil/*.md; do cat "$f"; printf '\n\n'; done | head --bytes=1000000 >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: laporan-dcma14
+          path: hasil
+          if-no-files-found: ignore
+          retention-days: 30

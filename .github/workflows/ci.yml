@@ -1,0 +1,147 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+    paths-ignore: ['jadwal/**', '**.md', 'docs/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  uji:
+    name: Bangun dan uji
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - uses: actions/cache@v6
+        with:
+          path: korpus
+          key: korpus-${{ hashFiles('scripts/ambil-korpus.sh') }}
+      - name: Ambil file .mpp asli sebagai kunci jawaban
+        run: scripts/ambil-korpus.sh korpus
+      - name: Bangun dan jalankan semua uji
+        run: ./mvnw -B -ntp verify
+        env:
+          MPP_CORPUS: ${{ github.workspace }}/korpus
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Siapkan browser
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Uji antarmuka di browser
+        run: |
+          java -jar target/cpm.jar web --port 8099 --tanpa-browser &
+          curl --silent --fail --retry 30 --retry-delay 1 --retry-connrefused --output /dev/null http://127.0.0.1:8099/
+          mkdir -p tangkapan
+          node e2e/uji.js http://127.0.0.1:8099/ "korpus/aspose-net/Examples/Data/Residential Construction.mpp" tangkapan
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cpm-jar
+          path: target/cpm.jar
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: tangkapan-layar
+          path: tangkapan
+          if-no-files-found: ignore
+
+  windows:
+    name: Paket Windows
+    needs: uji
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/download-artifact@v8
+        with:
+          name: cpm-jar
+          path: paket
+      - name: Kemas aplikasi bersama Java
+        run: |
+          jpackage --type app-image --name CPM --app-version 1.0.0 --win-console \
+            --input paket --main-jar cpm.jar --dest keluar --java-options -Xmx2g \
+            --add-modules java.base,java.desktop,java.logging,java.naming,java.net.http,java.prefs,java.sql,java.xml,jdk.charsets,jdk.httpserver,jdk.unsupported
+      - name: Coba paketnya seperti pengguna
+        run: |
+          keluar/CPM/CPM.exe evaluasi src/main/resources/contoh/gardu-induk-150kv.xml --keluar hasil
+          grep --quiet '5 Mei 2027' hasil/gardu-induk-150kv.md
+          keluar/CPM/CPM.exe web --port 8099 --tanpa-browser &
+          curl --silent --fail --retry 30 --retry-delay 1 --retry-connrefused http://127.0.0.1:8099/ | grep --quiet 'Pilih file jadwal'
+          curl --silent --fail --data-binary @src/main/resources/contoh/gardu-induk-150kv.xml http://127.0.0.1:8099/api/evaluasi | grep --quiet 'Serah terima pertama'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cpm-windows
+          path: keluar
+          if-no-files-found: error
+
+  codespaces:
+    name: Codespaces
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DEVCONTAINER: npx --yes @devcontainers/cli@0.93.0
+    steps:
+      - uses: actions/checkout@v7
+      - name: Bangun lingkungan yang sama dengan Codespaces
+        run: $DEVCONTAINER up --workspace-folder . --skip-post-attach
+      - name: Jalankan aplikasi di dalamnya
+        run: |
+          $DEVCONTAINER exec --workspace-folder . bash -c '
+            java -jar target/cpm.jar web --tanpa-browser &
+            curl --silent --fail --retry 30 --retry-delay 1 --retry-connrefused http://localhost:8080/ | grep --quiet "Pilih file jadwal"'
+
+  contoh:
+    name: Workflow evaluasi
+    uses: ./.github/workflows/evaluasi.yml
+    with:
+      folder: src/main/resources/contoh
+      data-fiktif: true
+
+  rilis:
+    name: Rilis
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [uji, windows, codespaces, contoh]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: cpm-jar
+          path: .
+      - uses: actions/download-artifact@v8
+        with:
+          name: cpm-windows
+          path: windows
+      - name: Terbitkan
+        run: |
+          (cd windows && zip --quiet --recurse-paths ../CPM-Windows.zip CPM)
+          gh release create "$GITHUB_REF_NAME" cpm.jar CPM-Windows.zip --repo "$GITHUB_REPOSITORY" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

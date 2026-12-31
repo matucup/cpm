@@ -1,0 +1,11 @@
+{
+  "name": "cpm-e2e",
+  "private": true,
+  "description": "Uji antarmuka CPM di browser",
+  "scripts": {
+    "test": "node uji.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
