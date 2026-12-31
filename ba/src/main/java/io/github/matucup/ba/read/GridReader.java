@@ -121,6 +121,7 @@ public final class GridReader {
     List<List<Integer>> tile = new ArrayList<>();
     int cells = 0;
     double area = 0;
+    int heading = heading(grid);
     for (int r = 0; r < grid.rows; r++) {
       List<Integer> filled = new ArrayList<>();
       for (int i = 0; i < grid.slots.size(); i++) {
@@ -128,7 +129,7 @@ public final class GridReader {
         if (s.r0() == r && s.c0() >= from && !s.empty() && !dash(s)) filled.add(i);
       }
       if (filled.isEmpty()) continue;
-      if (irregular(grid, r)) {
+      if (r <= heading || irregular(grid, r)) {
         loose.addAll(filled);
         continue;
       }
@@ -162,6 +163,15 @@ public final class GridReader {
     Box box = row.stream().map(i -> grid.slots.get(i).box()).reduce(Box::union).orElseThrow();
     int pad = Math.max(3, dpi / 60);
     return new Box(box.x0() - pad, box.y0() - 1, box.x1() + pad, box.y1() + 1);
+  }
+
+  /**
+   * Baris judul kolom: yang pertama berisi lebih dari satu sel. Satu judul yang terlewat menggeser arti semua kolom di
+   * kanannya tanpa ketahuan, jadi judul selalu dibaca sel demi sel.
+   */
+  private static int heading(Grid grid) {
+    for (int r = 0; r < grid.rows; r++) if (grid.row(r).stream().filter(s -> !s.empty()).count() > 1) return r;
+    return 0;
   }
 
   /** Baris header bertingkat: ada sel yang menyatu ke bawah, sehingga tidak bisa dipotong mendatar. */
@@ -265,7 +275,7 @@ public final class GridReader {
     // Angka lebarnya nyaris tetap, jadi bisa dinilai ketat; kata-kata lebih beragam.
     if (text.matches("[\\p{L}. ]{0,4}[\\d.,\\- ]+%?")) return Math.abs(units - ink) <= 0.22 * ink + 0.8;
     if (slot.lines().size() == 1 && text.length() < 9) return units <= 1.5 * ink + 0.5 && units >= 0.6 * ink - 0.6;
-    return units <= 1.9 * ink + 1.2 && units >= 0.45 * ink - 1.2;
+    return units <= 1.9 * ink + 1.2 && units >= 0.75 * ink - 1.2;
   }
 
   private static String prompt(List<List<Integer>> rows) {

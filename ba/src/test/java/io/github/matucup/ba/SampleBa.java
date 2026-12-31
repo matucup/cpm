@@ -211,6 +211,23 @@ public final class SampleBa {
     return new Layout(56, 250, widths, heights, 9, cells);
   }
 
+  /** Tabel sederhana dari teks: baris pertama judul, sel dipisah titik koma. Kolom kedua berisi uraian. */
+  public static Layout plain(String... rows) {
+    int cols = rows[0].split(";", -1).length;
+    double[] widths = new double[cols];
+    Arrays.fill(widths, 80);
+    widths[0] = 32;
+    widths[1] = 170;
+    double[] heights = new double[rows.length];
+    Arrays.fill(heights, 18);
+    List<Drawn> cells = new ArrayList<>();
+    for (int r = 0; r < rows.length; r++) {
+      String[] c = rows[r].split(";", -1);
+      for (int k = 0; k < cols; k++) cells.add(new Drawn(r, k, 1, 1, c[k], 'c', r == 0));
+    }
+    return new Layout(56, 250, widths, heights, 9, cells);
+  }
+
   // ---------------------------------------------------------------- menggambar
 
   private static void write(PDPageContentStream s, PDFont font, double size, double x, double y,

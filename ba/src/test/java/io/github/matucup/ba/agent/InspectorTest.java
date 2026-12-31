@@ -13,6 +13,7 @@ import io.github.matucup.ba.read.Cancel;
 import io.github.matucup.ba.read.FakeQwen;
 import io.github.matucup.ba.read.GridReaderTest;
 import io.github.matucup.ba.table.Cell;
+import io.github.matucup.ba.table.Row;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -86,6 +87,21 @@ class InspectorTest {
     qwen.misread(5, 3, 1, "2,73I5");
     assertEquals(1, inspect().size());
     assertEquals("2,7315", cell(5, 3).text());
+  }
+
+  /** Tanpa rumus pembanding, salah baca tidak akan pernah ketahuan dari hitungan. */
+  @Test void numbersWithoutAFormulaAreReadTwice() throws Exception {
+    SampleBa.Layout table = SampleBa.plain("NO;URAIAN;BERAT;PANJANG;LEBAR", "1;Besi;120,50;16,00;11,20",
+        "2;Kawat;33,75;80,00;20,40", "3;Pipa;45,10;12,00;10,15");
+    pdf = SampleBa.scanned(table);
+    qwen = new FakeQwen(pdf, GridReaderTest.truth(table));
+    qwen.misread(2, 3, 1, "30,00");
+    assertTrue(inspect().isEmpty());
+    List<Row> rows = doc.tables().get(0).rows;
+    assertEquals("80,00", rows.get(1).cell(3).text());
+    assertEquals("30,00", rows.get(1).cell(3).other());
+    assertTrue(rows.get(0).cell(2).readings() >= 2);
+    assertTrue(steps.stream().anyMatch(s -> s.contains("tidak punya rumus pembanding")), steps::toString);
   }
 
   /** Rumusnya tetap cocok tanpa desimal terakhir, karena batas pembulatannya ikut melonggar. */

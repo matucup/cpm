@@ -85,8 +85,7 @@ public record Report(String version, String generatedAt, String file, String mod
       List<CellView> cells = new ArrayList<>();
       for (int c = 0; c < r.cells.size(); c++) {
         Cell x = r.cell(c);
-        boolean unseen = x != null && x.source() == Cell.Source.QWEN && x.number() != null && columns.get(c).numeric()
-            && columns.get(c).role().measure() != Role.Measure.NUMBER && !a.tested().contains(x);
+        boolean unseen = a.blind(t, c, x);
         if (unseen) blind++;
         cells.add(cell(x, unseen));
       }

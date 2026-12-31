@@ -44,6 +44,8 @@ public final class Inspector {
   /** Batas sel yang dibaca ulang per tabel; lebih dari ini berarti masalahnya bukan salah baca satu dua angka. */
   private static final int MAX_REREAD = 80;
   private static final int ROUNDS = 3;
+  /** Batas angka tanpa rumus pembanding yang dibaca dua kali per halaman. */
+  private static final int MAX_CONFIRM = 160;
   /** Pembacaan ulang memakai lembar yang lebih pendek daripada pembacaan pertama. */
   private static final int FEW = 12;
   private static final int MAX_LETTERS = 3;
@@ -81,6 +83,7 @@ public final class Inspector {
         int solved = Interpreter.run(doc, vision, cancel);
         if (solved > 0) listener.step("Qwen mengenali arti " + solved + " kolom, dan angkanya membenarkan.");
         listener.changed();
+        confirm(file, doc, raws, scans);
         letters(file, doc);
       }
       summary(doc);
@@ -257,36 +260,76 @@ public final class Inspector {
       tried.addAll(suspects);
       listener.step("Halaman " + number + ": ada yang belum cocok, membaca ulang " + suspects.size()
           + " sel dari gambar yang diperbesar.");
-      List<Gray> pieces = suspects.stream().map(c -> crop(reader, own, c)).toList();
-      List<String> second = again(reader, pieces, 1.6);
-      List<Integer> split = new ArrayList<>();
-      for (int i = 0; i < pieces.size(); i++) {
-        if (same(suspects.get(i).text(), second.get(i))) suspects.get(i).confirm();
-        else split.add(i);
-      }
-      if (!split.isEmpty()) {
-        List<String> third = again(reader, split.stream().map(pieces::get).toList(), 2.3);
-        int changed = 0;
-        for (int k = 0; k < split.size(); k++) {
-          Cell c = suspects.get(split.get(k));
-          String two = second.get(split.get(k));
-          String three = third.get(k);
-          if (same(three, two) && !two.isBlank()) {
-            c.replace(two, 2);
-            changed++;
-          } else if (same(three, c.text())) {
-            c.confirm();
-          } else {
-            c.doubt(two.isBlank() ? three : two);
+      settle(doc, number, reader, own, suspects);
+    }
+  }
+
+  /**
+   * Angka yang tidak ikut rumus mana pun tidak akan ketahuan salahnya dari hitungan, jadi dibaca sekali lagi dari
+   * potongan yang berbeda. Dikerjakan setelah semua halaman selesai, karena total di halaman terakhir bisa menguji angka
+   * di halaman pertama.
+   */
+  private void confirm(PdfFile file, Document doc, List<RawTable> raws, List<Pending> scans) throws BaException {
+    for (Pending s : scans) {
+      int number = s.index + 1;
+      List<Cell> alone = new ArrayList<>();
+      for (int i = 0; i < doc.tables().size(); i++) {
+        Table t = doc.tables().get(i);
+        Audit a = doc.audits().get(i);
+        for (Row r : t.rows) {
+          for (int c = 0; c < r.cells.size(); c++) {
+            Cell x = r.cell(c);
+            if (r.page == number && a.blind(t, c, x) && x.readings() < 2 && x.other() == null && !dash(x)) alone.add(x);
           }
         }
-        if (changed > 0) {
-          listener.step("Halaman " + number + ": " + changed + " sel ternyata salah baca dan sudah dibetulkan.");
+      }
+      if (alone.isEmpty()) continue;
+      if (alone.size() > MAX_CONFIRM) alone = alone.subList(0, MAX_CONFIRM);
+      listener.step("Halaman " + number + ": " + alone.size()
+          + " angka tidak punya rumus pembanding, dibaca sekali lagi untuk memastikan.");
+      PageImage p = file.page(s.index);
+      GridReader reader = new GridReader(vision, s.upright(p.image()), p.dpi(), cancel, n -> {});
+      settle(doc, number, reader, raws.stream().filter(r -> r.page() == number).toList(), alone);
+    }
+  }
+
+  /** Strip dikenali dari bentuknya, bukan dibaca Qwen. */
+  private static boolean dash(Cell c) {
+    return c.text().equals("-");
+  }
+
+  /** Membaca ulang sel-sel ini; bila bacaan kedua berbeda dari yang pertama, bacaan ketiga yang memutuskan. */
+  private void settle(Document doc, int number, GridReader reader, List<RawTable> own, List<Cell> cells)
+      throws BaException {
+    List<Gray> pieces = cells.stream().map(c -> crop(reader, own, c)).toList();
+    List<String> second = again(reader, pieces, 1.6);
+    List<Integer> split = new ArrayList<>();
+    for (int i = 0; i < pieces.size(); i++) {
+      if (same(cells.get(i).text(), second.get(i))) cells.get(i).confirm();
+      else split.add(i);
+    }
+    if (!split.isEmpty()) {
+      List<String> third = again(reader, split.stream().map(pieces::get).toList(), 2.3);
+      int changed = 0;
+      for (int k = 0; k < split.size(); k++) {
+        Cell c = cells.get(split.get(k));
+        String two = second.get(split.get(k));
+        String three = third.get(k);
+        if (same(three, two) && !two.isBlank()) {
+          c.replace(two, 2);
+          changed++;
+        } else if (same(three, c.text())) {
+          c.confirm();
+        } else {
+          c.doubt(two.isBlank() ? three : two);
         }
       }
-      for (Table t : doc.tables()) if (t.rows.stream().anyMatch(r -> r.page == number)) doc.recheck(t);
-      listener.changed();
+      if (changed > 0) {
+        listener.step("Halaman " + number + ": " + changed + " sel ternyata salah baca dan sudah dibetulkan.");
+      }
     }
+    for (Table t : doc.tables()) if (t.rows.stream().anyMatch(r -> r.page == number)) doc.recheck(t);
+    listener.changed();
   }
 
   private static List<String> again(GridReader reader, List<Gray> pieces, double zoom) throws BaException {

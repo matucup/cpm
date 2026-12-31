@@ -93,6 +93,17 @@ public class GridReaderTest {
     assertTrue(strips[0] > 0);
   }
 
+  @Test void headingsAreNeverReadAsARow() throws Exception {
+    SampleBa.Layout table = SampleBa.plain("NO;URAIAN;BERAT;PANJANG;LEBAR", "1;Besi;120,50;16,00;11,20",
+        "2;Kawat;33,75;80,00;20,40");
+    qwen = new FakeQwen(SampleBa.scanned(table), truth(table));
+    qwen.garble = s -> {
+      assertFalse(s.contains("PANJANG"), s);
+      return s;
+    };
+    assertEquals(qwen.truth(), read());
+  }
+
   private int slot(int row, int col) {
     for (int i = 0; i < qwen.grid.slots.size(); i++) {
       if (qwen.grid.slots.get(i).r0() == row && qwen.grid.slots.get(i).c0() == col) return i;
@@ -171,6 +182,11 @@ public class GridReaderTest {
     assertTrue(GridReader.plausible("12.345678", number, 1));
     assertFalse(GridReader.plausible("Rp. 12,345,678,901.50", number, 1));
     assertFalse(GridReader.plausible("0", number, 1));
+    // Judul dua baris yang dijawab separuh: sisanya akan menggeser semua judul di kanannya.
+    Grid.Slot words = new Grid.Slot(0, 0, 1, 1, new Box(0, 0, 220, 70),
+        List.of(new Box(50, 10, 160, 30), new Box(20, 40, 180, 60)));
+    assertTrue(GridReader.plausible("INLAND TRANSPORT", words, 1));
+    assertFalse(GridReader.plausible("INLAND", words, 1));
     Grid.Slot digit = new Grid.Slot(0, 0, 1, 1, new Box(0, 0, 60, 40), List.of(new Box(20, 10, 31, 30)));
     assertTrue(GridReader.plausible("3", digit, 1));
     assertFalse(GridReader.plausible("500", digit, 1));

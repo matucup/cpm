@@ -316,8 +316,8 @@
     fill($('figures'),
       tile('Tabel', num(report.tables.length)),
       checked > 0 && tile('Hubungan hitung cocok', `${num(total((t) => t.matched))} dari ${num(checked)}`),
-      blind > 0 && tile('Angka pindaian tanpa pembanding', num(blind), 'Tidak ikut rumus mana pun, jadi salah baca di sini '
-        + 'tidak akan ketahuan. Cocokkan dengan mata; angkanya digarisbawahi titik-titik.'));
+      blind > 0 && tile('Angka pindaian tanpa pembanding', num(blind), 'Tidak ikut rumus mana pun, jadi hanya bisa dibaca dua '
+        + 'kali, bukan dihitung ulang. Cocokkan dengan mata; angkanya digarisbawahi titik-titik.'));
   };
 
   const TRUST = {

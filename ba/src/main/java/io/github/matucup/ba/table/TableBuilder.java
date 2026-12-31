@@ -131,7 +131,7 @@ public final class TableBuilder {
 
   /** Baris pertama setelah header. */
   private static int header(Grid g, RawTable raw, int from) {
-    if (!heading(g, raw, from, true)) return from;
+    if (!heading(g, raw, from, true) && !aboveNumbers(g, raw, from)) return from;
     int head = from + 1;
     boolean grown = true;
     while (grown && head < g.rows) {
@@ -163,6 +163,34 @@ public final class TableBuilder {
     }
     // Baris lanjutan harus lebih meyakinkan, karena judul bagian ("PEKERJAAN SIPIL") juga memuat kata-kata ini.
     return first ? known >= 2 && known * 2 >= filled : known >= 2 && known * 3 >= filled * 2;
+  }
+
+  /** Judul dengan istilah yang tidak dikenal tetap terlihat dari isinya: tulisan di atas kolom-kolom yang berisi angka. */
+  private static boolean aboveNumbers(Grid g, RawTable raw, int row) {
+    int[] numbers = new int[g.cols];
+    int[] filled = new int[g.cols];
+    boolean[] titled = new boolean[g.cols];
+    for (int i = 0; i < g.slots.size(); i++) {
+      Grid.Slot s = g.slots.get(i);
+      String t = raw.cells().get(i).text().strip();
+      if (t.isEmpty() || s.r0() < row) continue;
+      boolean number = Numbers.parse(t, NumberStyle.COMMA) != null;
+      if (s.r0() == row) {
+        if (number) return false;
+        Arrays.fill(titled, s.c0(), s.c1(), true);
+      } else if (s.c1() == s.c0() + 1) {
+        filled[s.c0()]++;
+        if (number) numbers[s.c0()]++;
+      }
+    }
+    int numeric = 0;
+    int named = 0;
+    for (int c = 0; c < g.cols; c++) {
+      if (numbers[c] < 2 || numbers[c] * 5 < filled[c] * 3) continue;
+      numeric++;
+      if (titled[c]) named++;
+    }
+    return numeric >= 2 && named * 4 >= numeric * 3;
   }
 
   private static boolean columnNumbers(Grid g, RawTable raw, int row) {
