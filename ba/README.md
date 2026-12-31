@@ -10,12 +10,11 @@ angkanya. Hasilnya bukan hanya "salah", tetapi sel mana yang salah, berapa sehar
 
 ## Memulai
 
-1. Untuk membaca hasil pindai, pasang [Ollama](https://ollama.com/download) lalu jalankan. Lewati langkah ini bila BA Anda selalu
-   PDF digital.
-2. Jalankan aplikasinya:
-   - **Windows**: buka tab **Actions**, pilih *Cek BA* yang terakhir berhasil, unduh artifact `cek-ba-windows`, ekstrak, lalu
-     jalankan `CekBA.exe`. Java sudah disertakan.
-   - **macOS, Linux**: unduh artifact `cek-ba-jar`, lalu `java -jar cek-ba.jar` (Java 17 atau lebih baru).
+**Windows: ikuti [panduan pemasangan bergambar](../docs/memasang-cek-ba.md).** Ringkasnya:
+
+1. Buka tab **Actions**, pilih *Cek BA* yang terakhir berhasil, unduh artifact `cek-ba-windows`, ekstrak, lalu jalankan `CekBA.exe`. Java
+   sudah disertakan. Di macOS dan Linux: unduh `cek-ba-jar`, lalu `java -jar cek-ba.jar` (Java 17 atau lebih baru).
+2. Untuk membaca hasil pindai, pasang [Ollama](https://ollama.com/download). Lewati langkah ini bila BA Anda selalu PDF digital.
 3. Di halaman yang terbuka, klik **Unduh Qwen** (sekali saja), lalu pilih file BA.
 
 | Model | Ukuran | Kapan dipakai |

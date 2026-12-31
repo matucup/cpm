@@ -15,6 +15,7 @@ kode dalam bahasa Inggris.
 - `./mvnw -f ba/pom.xml verify`: bangun dan uji Cek BA. Uji browsernya butuh Ollama tiruan; langkahnya ada di
   `.github/workflows/ba.yml`.
 - `./mvnw -f ba/pom.xml test -Dtest=SampleBaTest -Dtulis.contoh=true`: tulis ulang berkas contoh setelah `SampleBa` diubah.
+- Tulis `[laptop]` di pesan commit untuk menguji pemasangan di Windows dengan Ollama dan Qwen sungguhan (`ba/e2e/sungguhan.js`).
 
 ## Peta kode
 
