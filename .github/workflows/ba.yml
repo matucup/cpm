@@ -124,9 +124,6 @@ jobs:
       - name: Unduh pemasang Ollama
         run: curl --fail --silent --show-error --location --retry 3 --output OllamaSetup.exe https://ollama.com/download/OllamaSetup.exe
       - name: Buka aplikasi, pasang Ollama, unduh Qwen, baca contoh pindaian
-        env:
-          # Tanpa ini Git Bash mengubah /VERYSILENT menjadi alamat folder.
-          MSYS_NO_PATHCONV: 1
         run: |
           mkdir -p tangkapan
           # Tanpa argumen, persis seperti diklik dua kali.
@@ -136,7 +133,8 @@ jobs:
           LANGKAH=$!
           sleep 5
           powershell -ExecutionPolicy Bypass -File ba/e2e/layar.ps1 tangkapan/desktop-1-aplikasi-dibuka.png
-          ./OllamaSetup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+          # Tanpa setelan ini Git Bash mengubah /VERYSILENT menjadi alamat folder.
+          MSYS_NO_PATHCONV=1 ./OllamaSetup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
           sleep 10
           powershell -ExecutionPolicy Bypass -File ba/e2e/layar.ps1 tangkapan/desktop-2-ollama-terpasang.png
           wait $LANGKAH
