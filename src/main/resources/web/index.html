@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src '{{scriptHash}}'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Evaluasi jadwal DCMA 14</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23191919'/%3E%3Cpath d='M6 9h9M12 16h10M19 23h7' stroke='%23eb6263' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+{{style}}
+</style>
+</head>
+<body>
+
+<section id="start" class="start" hidden>
+  <div class="start-text">
+    <h1>Apakah critical path di jadwal Anda benar?</h1>
+    <p>Unggah file Microsoft Project. Aplikasi menilai jadwal dengan DCMA 14-Point, menunjukkan apa yang harus diperbaiki per task, dan menelusuri critical path yang sebenarnya menentukan tanggal selesai.</p>
+  </div>
+  <label id="drop" class="drop" for="file">
+    <input id="file" type="file" accept=".mpp,.mpt,.xml">
+    <strong>Pilih file jadwal</strong>
+    <span>atau seret ke sini (.mpp, .mpt, atau .xml dari MS Project)</span>
+  </label>
+  <p class="start-foot">File diproses di memori oleh aplikasi ini dan tidak disimpan. <button id="sample" type="button" class="link">Coba dengan contoh jadwal</button></p>
+</section>
+
+<header id="bar" class="bar" hidden>
+  <div class="bar-file"><strong id="file-name"></strong><span id="file-source"></span></div>
+  <div class="controls" id="controls">
+    <label>Status date <input id="status-date" type="date"></label>
+    <label>Titik selesai <select id="target"></select></label>
+    <button id="excel" type="button">Unduh Excel</button>
+    <button id="html" type="button">Unduh laporan</button>
+    <button id="again" type="button">Ganti file</button>
+  </div>
+  <button id="print" type="button" class="print">Cetak / PDF</button>
+</header>
+
+<p id="message" class="message" role="alert" hidden></p>
+<p id="busy" class="busy" role="status" hidden>Mengevaluasi jadwal…</p>
+
+<main id="result" hidden>
+  <section class="lead">
+    <div class="lead-text">
+      <h1 id="title"></h1>
+      <p id="headline" class="headline"></p>
+      <ul id="insights"></ul>
+    </div>
+    <dl id="figures" class="figures"></dl>
+  </section>
+  <ul id="notes" class="notes" hidden></ul>
+
+  <section aria-labelledby="h-metrics">
+    <h2 id="h-metrics">14 metrik DCMA</h2>
+    <ol id="strip" class="strip"></ol>
+  </section>
+
+  <section aria-labelledby="h-path" id="path">
+    <div class="section-head">
+      <h2 id="h-path">Critical path sebenarnya</h2>
+      <ul class="legend" id="legend"></ul>
+    </div>
+    <div id="gantt" class="gantt-wrap"></div>
+    <div id="compare"></div>
+  </section>
+
+  <section aria-labelledby="h-plan" id="plan">
+    <h2 id="h-plan">Rencana perbaikan</h2>
+    <div id="actions"></div>
+  </section>
+
+  <section aria-labelledby="h-detail" id="details">
+    <div class="section-head">
+      <h2 id="h-detail">Temuan dan saran per metrik</h2>
+      <div class="filters">
+        <label>Cari task <input id="search" type="search" placeholder="Nama, ID, atau WBS"></label>
+        <label class="check"><input id="only-path" type="checkbox"> Hanya di critical path</label>
+      </div>
+    </div>
+    <div id="checks"></div>
+  </section>
+
+  <section aria-labelledby="h-extra" id="extra" hidden>
+    <h2 id="h-extra">Pemeriksaan tambahan</h2>
+    <p class="intro">Di luar 14 metrik resmi, tetapi memengaruhi seberapa jauh critical path bisa dipercaya.</p>
+    <div id="extras"></div>
+  </section>
+
+  <footer id="foot"></footer>
+</main>
+
+<div id="tip" class="tip" role="tooltip" hidden></div>
+<script type="application/json" id="data">{{data}}</script>
+<script>{{script}}</script>
+</body>
+</html>
