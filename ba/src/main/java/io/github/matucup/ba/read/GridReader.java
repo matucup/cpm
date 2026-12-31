@@ -81,7 +81,7 @@ public final class GridReader {
   private void sheets(Grid grid, List<Integer> slots, double zoom, String[] out) throws BaException {
     for (int i = 0; i < slots.size(); i += SHEET) {
       List<Integer> part = slots.subList(i, Math.min(slots.size(), i + SHEET));
-      List<String> texts = cells(part.stream().map(k -> crop(grid, grid.slots.get(k))).toList(), zoom);
+      List<String> texts = cells(part.stream().map(k -> new Piece(grid, grid.slots.get(k))).toList(), zoom);
       for (int k = 0; k < part.size(); k++) out[part.get(k)] = texts.get(k);
       progress.accept(part.size());
     }
@@ -248,10 +248,18 @@ public final class GridReader {
     for (int i = 0; i < rows.size(); i++) {
       List<String> texts = answer.containsKey(i + 1) ? fields(answer.get(i + 1), rows.get(i).size()) : List.of();
       for (int k = 0; texts.size() == rows.get(i).size() && k < texts.size(); k++) {
-        double ink = ink(grid.slots.get(rows.get(i).get(k)));
-        if (texts.get(k).length() >= 4 && ink > 0) ratios.add(units(texts.get(k)) / ink);
+        ratio(texts.get(k), grid.slots.get(rows.get(i).get(k)), ratios);
       }
     }
+    return pace(ratios);
+  }
+
+  private static void ratio(String text, Slot slot, List<Double> out) {
+    double ink = ink(slot);
+    if (text.length() >= 4 && ink > 0) out.add(units(text) / ink);
+  }
+
+  private static double pace(List<Double> ratios) {
     if (ratios.size() < 6) return 1;
     ratios.sort(null);
     return Math.max(0.6, Math.min(1.6, ratios.get(ratios.size() / 2)));
@@ -387,24 +395,32 @@ public final class GridReader {
         Math.min(tight.x1(), box.x1() - edge), Math.min(tight.y1(), box.y1() - edge))), grid);
   }
 
+  /** Satu sel yang akan dibaca, beserta kerangka tabelnya. */
+  public record Piece(Grid grid, Slot slot) {}
+
   /**
-   * Membaca potongan-potongan sel lewat lembar bernomor.
+   * Membaca sel-sel lewat lembar bernomor.
    *
    * @param zoom pembesaran; pembacaan ulang memakai ukuran berbeda supaya kesalahan yang sama tidak terulang
    */
-  public List<String> cells(List<Gray> pieces, double zoom) throws BaException {
+  public List<String> cells(List<Piece> pieces, double zoom) throws BaException {
     String[] out = new String[pieces.size()];
     Arrays.fill(out, "");
     List<Integer> open = new ArrayList<>();
     for (int i = 0; i < out.length; i++) open.add(i);
-    // Potongan yang tidak dijawab ditanyakan lagi dalam lembar yang makin kecil, sampai sendirian.
-    for (int size = out.length; !open.isEmpty(); size = Math.max(1, size / 3)) {
+    // Yang tidak terjawab atau janggal ditanyakan lagi dalam lembar yang makin kecil, sampai sendirian. Jawaban yang sama
+    // dua kali bukan bukti: lembar yang sama bentuknya bergeser dengan cara yang sama.
+    for (int size = out.length; !open.isEmpty(); size = open.size() <= 3 ? 1 : Math.max(1, size / 3)) {
       List<Integer> missed = new ArrayList<>();
       for (int i = 0; i < open.size(); i += size) {
         List<Integer> part = open.subList(i, Math.min(open.size(), i + size));
-        Map<Integer, String> answer = ask(part.stream().map(k -> pieces.get(k).scale(zoom)).toList());
-        for (int k = 0; k < part.size(); k++) {
-          if (answer.containsKey(k + 1)) out[part.get(k)] = clean(answer.get(k + 1));
+        Map<Integer, String> answer = ask(part.stream().map(pieces::get)
+            .map(x -> crop(x.grid, x.slot).scale(zoom)).toList());
+        String[] texts = new String[part.size()];
+        for (int k = 0; k < texts.length; k++) if (answer.containsKey(k + 1)) texts[k] = clean(answer.get(k + 1));
+        boolean[] sound = sound(texts, part.stream().map(k -> pieces.get(k).slot).toList());
+        for (int k = 0; k < texts.length; k++) {
+          if (texts[k] != null && (sound[k] || size == 1)) out[part.get(k)] = texts[k];
           else missed.add(part.get(k));
         }
       }
@@ -412,6 +428,29 @@ public final class GridReader {
       if (size == 1) break;
     }
     return Arrays.asList(out);
+  }
+
+  /**
+   * Jawaban mana di sebuah lembar yang bisa dipakai. Model kecil kadang memecah potongan dua baris menjadi dua nomor,
+   * sehingga semua jawaban sesudahnya bergeser satu; sebagian yang bergeser itu kebetulan sama lebarnya.
+   */
+  static boolean[] sound(String[] texts, List<Slot> slots) {
+    int n = texts.length;
+    List<Double> ratios = new ArrayList<>();
+    for (int k = 0; k < n; k++) if (texts[k] != null) ratio(texts[k], slots.get(k), ratios);
+    double pace = pace(ratios);
+    boolean[] out = new boolean[n];
+    int first = n;
+    int odd = 0;
+    for (int k = 0; k < n; k++) {
+      out[k] = texts[k] != null && plausible(texts[k], slots.get(k), pace);
+      if (out[k]) continue;
+      odd++;
+      first = Math.min(first, k);
+    }
+    // Satu yang janggal bisa karena kotoran di kertas. Lebih dari itu, atau di ujung lembar, berarti urutannya bergeser.
+    if (odd > 1 || n - first <= 4) Arrays.fill(out, first, n, false);
+    return out;
   }
 
   private Map<Integer, String> ask(List<Gray> pieces) throws BaException {

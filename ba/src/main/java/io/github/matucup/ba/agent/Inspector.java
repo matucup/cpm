@@ -301,7 +301,7 @@ public final class Inspector {
   /** Membaca ulang sel-sel ini; bila bacaan kedua berbeda dari yang pertama, bacaan ketiga yang memutuskan. */
   private void settle(Document doc, int number, GridReader reader, List<RawTable> own, List<Cell> cells)
       throws BaException {
-    List<Gray> pieces = cells.stream().map(c -> crop(reader, own, c)).toList();
+    List<GridReader.Piece> pieces = cells.stream().map(c -> piece(own, c)).toList();
     List<String> second = again(reader, pieces, 1.6);
     List<Integer> split = new ArrayList<>();
     for (int i = 0; i < pieces.size(); i++) {
@@ -332,7 +332,7 @@ public final class Inspector {
     listener.changed();
   }
 
-  private static List<String> again(GridReader reader, List<Gray> pieces, double zoom) throws BaException {
+  private static List<String> again(GridReader reader, List<GridReader.Piece> pieces, double zoom) throws BaException {
     List<String> out = new ArrayList<>();
     for (int i = 0; i < pieces.size(); i += FEW) {
       out.addAll(reader.cells(pieces.subList(i, Math.min(pieces.size(), i + FEW)), zoom));
@@ -340,10 +340,10 @@ public final class Inspector {
     return out;
   }
 
-  private static Gray crop(GridReader reader, List<RawTable> own, Cell cell) {
+  private static GridReader.Piece piece(List<RawTable> own, Cell cell) {
     for (RawTable raw : own) {
       int i = raw.cells().indexOf(cell);
-      if (i >= 0) return reader.crop(raw.grid(), raw.grid().slots.get(i));
+      if (i >= 0) return new GridReader.Piece(raw.grid(), raw.grid().slots.get(i));
     }
     throw new IllegalStateException("Sel tidak berasal dari halaman ini.");
   }

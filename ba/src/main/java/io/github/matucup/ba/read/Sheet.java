@@ -95,8 +95,8 @@ final class Sheet {
         last = k;
         out.put(k, m.group(2).strip());
       } else if (last > 0 && !s.isEmpty() && !s.startsWith("```")) {
-        // Potongan beberapa baris yang tetap dijawab beberapa baris.
-        out.merge(last, s, (a, b) -> (a + " " + b).strip());
+        // Potongan beberapa baris yang tetap dijawab beberapa baris, kadang dengan nomor baru.
+        out.merge(last, k > n ? m.group(2).strip() : s, (a, b) -> (a + " " + b).strip());
       }
     }
     return out;

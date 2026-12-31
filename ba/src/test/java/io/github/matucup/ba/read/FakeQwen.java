@@ -33,6 +33,8 @@ public final class FakeQwen implements Vision {
   public final List<String> prompts = new ArrayList<>();
   /** Mengubah jawaban potongan baris sebelum dikirim, untuk meniru model yang melewatkan atau menggeser sel. */
   public UnaryOperator<String> garble = s -> s;
+  /** Meniru model yang memecah sel dua baris ini menjadi dua nomor, sehingga jawaban sesudahnya bergeser satu. */
+  public String[] splits = {};
   /** Jawaban atas pertanyaan tentang isi surat. */
   public String letter = "TIDAK ADA";
   /** Jawaban atas pertanyaan tentang arti kolom. */
@@ -124,6 +126,7 @@ public final class FakeQwen implements Vision {
   private String sheet(Gray image) {
     StringBuilder out = new StringBuilder();
     int n = 0;
+    int asked = 0;
     for (int y = 16; y < image.h - 16;) {
       boolean found = false;
       for (double zoom : ZOOMS) {
@@ -132,13 +135,22 @@ public final class FakeQwen implements Vision {
           Gray p = reader.crop(grid, grid.slots.get(i)).scale(zoom);
           int row = Math.max(p.h, 30);
           if (!at(image, p, 76, y + (row - p.h) / 2)) continue;
-          out.append(++n).append(": ").append(read(i, zoom == 1.4 ? 1 : zoom)).append('\n');
+          String text = read(i, zoom == 1.4 ? 1 : zoom);
+          asked++;
+          if (splits.length > 1 && text.equals(String.join(" ", splits))) {
+            for (String part : splits) out.append(++n).append(": ").append(part).append('\n');
+          } else {
+            out.append(++n).append(": ").append(text).append('\n');
+          }
           y += row + 16;
           found = true;
         }
       }
       if (!found) throw new AssertionError("Potongan sel tidak dikenali di y = " + y);
     }
+    // Model berhenti setelah sebanyak nomor yang diminta, jadi yang tergeser keluar tidak ikut dijawab.
+    int most = asked;
+    if (asked > 1 && n > asked) return String.join("\n", out.toString().lines().limit(most).toList());
     return out.toString();
   }
 

@@ -53,6 +53,15 @@ public class GridReaderTest {
     assertEquals(qwen.truth(), read());
   }
 
+  /** Terjadi pada model sungguhan: "INLAND TRANSPORT" dijawab sebagai dua nomor, dan seluruh isi lembar bergeser. */
+  @Test void aSplitHeadingDoesNotShiftTheRestOfTheSheet() throws Exception {
+    SampleBa.Layout table = SampleBa.plain("NO;URAIAN;PENGADAAN;TRANSPORTASI DALAM NEGERI;PEMASANGAN;NOMOR TOWER",
+        "1;Besi;120,50;16,00;11,20;T.01", "2;Kawat;33,75;80,00;20,40;T.02", "3;Pipa;45,10;12,00;10,15;T.03");
+    qwen = new FakeQwen(SampleBa.scanned(table), truth(table));
+    qwen.splits = new String[] {"TRANSPORTASI", "DALAM NEGERI"};
+    assertEquals(qwen.truth(), read());
+  }
+
   @Test void aSkippedRowDoesNotShiftTheOthers() throws Exception {
     qwen.garble = s -> s.replaceFirst("B2: [^\\n]*\\n", "");
     assertEquals(qwen.truth(), read());
