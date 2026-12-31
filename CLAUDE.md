@@ -39,6 +39,6 @@ Cek BA, di `ba/src/main/java/io/github/matucup/ba`:
 - Jangan melonggarkan `MppCorpusTest` supaya lolos. Selisih di sana hampir selalu berarti bug di mesin.
 - Teks dari file jadwal tidak dipercaya: di JavaScript masuk lewat `h()` (node teks), tidak pernah lewat `innerHTML`.
 - Halaman tidak boleh memuat apa pun dari internet.
-- Berita acara nyata juga tidak boleh masuk ke repositori, uji, atau catatan. Pakai `SampleBa`.
+- Berita acara nyata juga tidak boleh masuk ke repositori, uji, atau catatan, termasuk angka-angkanya. Pakai `SampleBa`.
 - Qwen hanya membaca. Jangan memintanya berhitung, dan jangan pernah menyebut angka yang diharapkan di perintahnya.
 - Metrik DCMA dilaporkan sesuai definisi resminya walaupun hasilnya menyesatkan; penjelasannya ditambahkan di teks hasil.

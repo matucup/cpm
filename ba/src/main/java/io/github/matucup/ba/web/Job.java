@@ -68,16 +68,17 @@ final class Job implements Listener {
 
   /** @param known versi yang sudah dimiliki browser */
   View view(int known) {
-    int now;
-    synchronized (this) {
-      now = version;
-    }
+    // Status dan versi harus diambil bersamaan, sebelum laporannya disusun. Bila pemeriksaan selesai di antara keduanya,
+    // browser akan menerima hasil lama yang berlabel selesai, lalu berhenti bertanya.
+    View now = snapshot();
     // Laporan disusun di luar kunci, supaya pembacaan tidak ikut menunggu.
-    Report report = now == known ? null : Report.of(document);
-    synchronized (this) {
-      long until = finished == 0 ? System.nanoTime() : finished;
-      long seconds = reading == 0 ? 0 : (until - reading) / 1_000_000_000L;
-      return new View(id, state, error, List.copyOf(steps), done, total, seconds, now, report);
-    }
+    return now.version == known ? now : new View(id, now.state, now.error, now.steps, now.done, now.total, now.seconds,
+        now.version, Report.of(document));
+  }
+
+  private synchronized View snapshot() {
+    long until = finished == 0 ? System.nanoTime() : finished;
+    long seconds = reading == 0 ? 0 : (until - reading) / 1_000_000_000L;
+    return new View(id, state, error, List.copyOf(steps), done, total, seconds, version, null);
   }
 }
