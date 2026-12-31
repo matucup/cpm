@@ -190,17 +190,22 @@ public final class SampleBa {
       {"", "TOTAL", "100,0000", "72,4434", "5,4951", "78,9385"}};
 
   public static Layout simple() {
+    return simple(SCAN);
+  }
+
+  /** @param body baris seperti {@link #SCAN}; baris terakhir adalah total */
+  public static Layout simple(String[][] body) {
     double[] widths = {32, 170, 66, 74, 66, 74};
     double[] heights = {18, 20, 18, 18, 18, 18, 18, 18};
     List<Drawn> cells = new ArrayList<>(List.of(new Drawn(0, 0, 2, 1, "NO", 'c', true),
         new Drawn(0, 1, 2, 1, "URAIAN PEKERJAAN", 'c', true),
         new Drawn(0, 2, 2, 1, "BOBOT (%)", 'c', true), new Drawn(0, 3, 1, 3, "PROGRES (%)", 'c', true)));
     for (int k = 0; k < 3; k++) cells.add(new Drawn(1, 3 + k, 1, 1, SPANS[k], 'c', true));
-    for (int r = 0; r < SCAN.length; r++) {
-      boolean total = r == SCAN.length - 1;
+    for (int r = 0; r < body.length; r++) {
+      boolean total = r == body.length - 1;
       for (int c = total ? 1 : 0; c < 6; c++) {
         cells.add(total && c == 1 ? new Drawn(2 + r, 0, 1, 2, "TOTAL", 'c', true)
-            : new Drawn(2 + r, c, 1, 1, SCAN[r][c], c == 0 ? 'c' : c == 1 ? 'l' : 'r', total));
+            : new Drawn(2 + r, c, 1, 1, body[r][c], c == 0 ? 'c' : c == 1 ? 'l' : 'r', total));
       }
     }
     return new Layout(56, 250, widths, heights, 9, cells);
@@ -290,6 +295,10 @@ public final class SampleBa {
 
   /** Berita acara satu halaman sebelum dipindai. */
   public static byte[] letter() throws IOException {
+    return letter(simple());
+  }
+
+  private static byte[] letter(Layout table) throws IOException {
     try (PDDocument doc = new PDDocument()) {
       PDPage page = new PDPage(PDRectangle.A4);
       doc.addPage(page);
@@ -302,7 +311,7 @@ public final class SampleBa {
             "Hasil pemeriksaan menyatakan bahwa pekerjaan tersebut telah mencapai 78,9385 % sampai",
             "dengan bulan Juni 2026, dengan rincian sebagai berikut:"};
         for (int i = 0; i < text.length; i++) write(s, PLAIN, 11, 56, size.getHeight() - 140 - 17 * i, text[i]);
-        draw(s, simple(), size.getHeight());
+        draw(s, table, size.getHeight());
         write(s, PLAIN, 11, 56, size.getHeight() - 430,
             "Demikian berita acara ini dibuat untuk dipergunakan sebagaimana mestinya.");
         write(s, BOLD, 11, 90, size.getHeight() - 490, "PT Contoh Konstruksi");
@@ -354,6 +363,10 @@ public final class SampleBa {
 
   /** Berkas contoh pindaian yang ikut dibagikan bersama aplikasi. */
   public static byte[] scanned() throws IOException {
-    return scan(photocopy(letter(), 200, -0.8, 5));
+    return scanned(simple());
+  }
+
+  public static byte[] scanned(Layout table) throws IOException {
+    return scan(photocopy(letter(table), 200, -0.8, 5));
   }
 }

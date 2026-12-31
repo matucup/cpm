@@ -88,6 +88,14 @@ class InspectorTest {
     assertEquals("2,7315", cell(5, 3).text());
   }
 
+  /** Rumusnya tetap cocok tanpa desimal terakhir, karena batas pembulatannya ikut melonggar. */
+  @Test void aLostLastDecimalIsNoticed() throws Exception {
+    qwen.misread(4, 3, 1, "19,883");
+    assertEquals(1, inspect().size());
+    assertEquals("19,8834", cell(4, 3).text());
+    assertEquals("19,883", cell(4, 3).other());
+  }
+
   @Test void swappedNeighboursAreUntangled() throws Exception {
     // Model membalik urutan satuan dan volume pada satu baris: jumlah selnya tetap pas dan lebarnya mirip.
     String[][] body = SampleBa.body(false);

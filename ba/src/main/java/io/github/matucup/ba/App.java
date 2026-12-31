@@ -27,6 +27,8 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /** Titik masuk: antarmuka web (bawaan) atau pemeriksaan dari baris perintah. */
 public final class App {
@@ -51,6 +53,9 @@ public final class App {
       PDF digital langsung terbaca. Pindaian dan foto dibaca Qwen lewat Ollama: https://ollama.com/download
       """;
 
+  /** Disimpan supaya setelannya tidak hilang: Java melepas pencatat yang tidak dipegang siapa pun. */
+  private static final Logger PDFBOX = Logger.getLogger("org.apache.pdfbox");
+
   private App() {}
 
   public static void main(String[] args) {
@@ -59,6 +64,8 @@ public final class App {
     System.setErr(new PrintStream(new FileOutputStream(FileDescriptor.err), true, StandardCharsets.UTF_8));
     // Tanpa ini Java bisa membuka jendela kosong di macOS saat merender halaman.
     System.setProperty("java.awt.headless", "true");
+    // Keluhan PDFBox soal susunan dalam PDF tidak ada gunanya bagi pengguna; yang gagal dibuka dilaporkan aplikasi ini.
+    PDFBOX.setLevel(Level.SEVERE);
     System.exit(run(args));
   }
 

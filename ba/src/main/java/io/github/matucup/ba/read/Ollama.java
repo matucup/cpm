@@ -149,7 +149,10 @@ public final class Ollama {
           .put("repeat_penalty", 1).put("num_ctx", 8192).put("num_predict", maxTokens);
       StringBuilder answer = new StringBuilder();
       try {
-        stream("/api/chat", body, cancel, line -> answer.append(line.path("message").path("content").asText("")));
+        stream("/api/chat", body, cancel, line -> {
+          answer.append(line.path("message").path("content").asText(""));
+          if (looping(answer)) throw new Stuck("jawaban berulang tanpa henti");
+        });
       } catch (Stuck e) {
         // Jawaban sejauh ini tetap dikembalikan; pembaca akan melihat bahwa isinya tidak lengkap dan mengulang per
         // bagian.
@@ -158,7 +161,23 @@ public final class Ollama {
     };
   }
 
-  /** Model terjebak mengulang token yang sama dan dihentikan Ollama. */
+  /**
+   * Apakah ekor jawaban mengulang potongan yang sama jauh lebih sering daripada isi baris tabel mana pun. Tanpa ini,
+   * model yang terjebak baru berhenti di batas panjang jawaban, dan di komputer tanpa GPU itu bisa satu menit sendiri.
+   */
+  static boolean looping(CharSequence s) {
+    int n = s.length();
+    for (int period = 1; period <= 60; period++) {
+      int need = Math.max(240, 12 * period);
+      if (n < need + period) return false;
+      int i = n - need;
+      while (i < n && s.charAt(i) == s.charAt(i - period)) i++;
+      if (i == n) return true;
+    }
+    return false;
+  }
+
+  /** Model terjebak mengulang token yang sama dan dihentikan, oleh Ollama atau oleh aplikasi ini. */
   private static final class Stuck extends BaException {
     private static final long serialVersionUID = 1L;
 

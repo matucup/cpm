@@ -144,6 +144,25 @@ public final class Gray {
     return out;
   }
 
+  /** Menutup sebuah kotak dengan warna latar di sekelilingnya. */
+  public void cover(Box box) {
+    Box ring = box.grow(1).clamp(w, h);
+    Box inside = box.clamp(w, h);
+    long sum = 0;
+    int n = 0;
+    for (int y = ring.y0(); y < ring.y1(); y++) {
+      for (int x = ring.x0(); x < ring.x1(); x++) {
+        if (inside.contains(x, y)) continue;
+        sum += at(x, y);
+        n++;
+      }
+    }
+    int paper = n == 0 ? 255 : (int) (sum / n);
+    for (int y = inside.y0(); y < inside.y1(); y++) {
+      for (int x = inside.x0(); x < inside.x1(); x++) set(x, y, paper);
+    }
+  }
+
   /** Menempelkan gambar lain dengan pojok kiri atas di (x, y). */
   public void paste(Gray g, int x, int y) {
     for (int r = Math.max(0, -y); r < g.h && y + r < h; r++) {

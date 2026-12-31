@@ -34,6 +34,20 @@ public final class Grid {
     return slots.stream().filter(s -> s.r0 == r).toList();
   }
 
+  /**
+   * Apakah garis-garisnya lebih mirip gambar teknik daripada tabel. Di tabel hampir setiap petak adalah satu sel dan
+   * hurufnya seragam; di gambar, garis yang berpotongan sembarang membentuk banyak petak gabungan berisi goresan.
+   */
+  public boolean drawing(int dpi) {
+    if (slots.size() >= 0.42 * rows * cols) return false;
+    List<Box> lines = slots.stream().flatMap(s -> s.lines.stream()).filter(l -> !Ink.flat(l, dpi)).toList();
+    int[] heights = lines.stream().mapToInt(Box::height).sorted().toArray();
+    if (heights.length == 0) return true;
+    double usual = heights[heights.length / 2];
+    long alike = lines.stream().filter(l -> l.height() > 0.6 * usual && l.height() < 1.6 * usual).count();
+    return alike < 0.9 * heights.length;
+  }
+
   /** Batas atas dan bawah baris {@code r}, dari sel yang tingginya satu baris; null bila tidak ada. */
   public int[] span(int r) {
     int top = Integer.MAX_VALUE;

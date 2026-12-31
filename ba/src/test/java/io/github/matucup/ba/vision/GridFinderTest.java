@@ -1,6 +1,7 @@
 package io.github.matucup.ba.vision;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.matucup.ba.SampleBa;
@@ -44,6 +45,7 @@ class GridFinderTest {
     assertEquals(1, grids.size());
     assertEquals(shape(SampleBa.attachment(SampleBa.body(true))), shape(grids.get(0)),
         "sel, sel gabungan, dan sel kosong sama persis");
+    assertFalse(grids.get(0).drawing(dpi));
   }
 
   /**
@@ -84,6 +86,72 @@ class GridFinderTest {
     paint.accept(g);
     g.dispose();
     return Gray.of(image);
+  }
+
+  /**
+   * "S/D BULAN INI" di tengah tiga kolom: huruf I terakhirnya bisa jatuh tepat di batas kolom di bawahnya. Bila dikira
+   * garis, kolom terakhir kehilangan judul periodenya. Hurufnya ditiru dengan balok, 19 dari 33 piksel tinggi baris.
+   */
+  @Test void aLetterStandingOnAColumnBoundaryIsNotARule() {
+    Gray page = draw(1000, 330, g -> {
+      for (int y : new int[] {40, 73, 140, 210, 280}) g.drawLine(50, y, 950, y);
+      for (int x : new int[] {50, 950}) g.drawLine(x, 40, x, 280);
+      for (int x : new int[] {350, 650}) g.drawLine(x, 73, x, 280);
+      for (int k = 0; k < 9; k++) g.fillRect(480 + 21 * k, 47, 4, 19);
+      for (int r = 0; r < 3; r++) for (int c = 0; c < 3; c++) g.drawString("12,34", 150 + 300 * c, 115 + 70 * r);
+    });
+    Grid grid = find(page, 300, 0.18).get(0);
+    assertEquals(3, grid.cols);
+    Grid.Slot title = grid.row(0).get(0);
+    assertEquals(3, title.c1(), "judul gabungan tetap satu sel");
+    assertTrue(title.lines().get(0).x1() >= 650, "huruf terakhirnya tidak ikut terhapus sebagai garis");
+  }
+
+  /** Garis hasil fotokopi sering jauh lebih pudar daripada tulisannya, dan kepekatannya tidak rata. */
+  @Test void faintRulesAreFoundWithoutMistakingTextForThem() {
+    int[] shades = {204, 222, 212, 230, 208, 226};
+    Gray page = draw(1000, 330, g -> {
+      for (int y : new int[] {40, 290}) g.drawLine(50, y, 950, y);
+      for (int x : new int[] {50, 450, 700, 950}) g.drawLine(x, 40, x, 290);
+      for (int r = 1; r < 5; r++) {
+        for (int x = 52; x < 950; x += 30) {
+          int shade = shades[(x / 30 + r) % shades.length];
+          g.setColor(new Color(shade, shade, shade));
+          g.fillRect(x, 40 + 50 * r, Math.min(30, 950 - x), 2);
+        }
+      }
+      g.setColor(Color.BLACK);
+      for (int r = 0; r < 5; r++) {
+        g.drawString("URAIAN PEKERJAAN KE " + r, 60, 74 + 50 * r);
+        g.drawString("1.250,00", 520, 74 + 50 * r);
+        g.drawString("SELESAI", 780, 74 + 50 * r);
+      }
+    });
+    Grid grid = find(page, 200, 0.18).get(0);
+    assertEquals(5, grid.rows);
+    assertEquals(15, grid.slots.size(), "tidak ada baris yang menyatu");
+    assertTrue(grid.slots.stream().allMatch(s -> s.lines().size() == 1), "sisa garis tidak dikira tulisan");
+  }
+
+  @Test void anEngineeringDrawingIsNotATable() {
+    Gray page = draw(2200, 1500, g -> {
+      g.drawRect(40, 40, 2100, 1400);
+      g.drawLine(1700, 40, 1700, 1440);
+      for (int y : new int[] {200, 330, 520, 800, 1100, 1300}) g.drawLine(1700, y, 2140, y);
+      for (int x : new int[] {1790, 1900, 2040}) g.drawLine(x, 800, x, 1100);
+      for (int k = 0; k < 9; k++) {
+        g.drawLine(150 + 160 * k, 100 + 37 * k, 150 + 160 * k, 1300 - 53 * k);
+        g.drawLine(100 + 41 * k, 150 + 120 * k, 1600 - 67 * k, 150 + 120 * k);
+        g.drawLine(200 + 150 * k, 180 + 90 * k, 280 + 150 * k, 260 + 90 * k);
+        g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 16 + 9 * (k % 4)));
+        g.drawString("B" + k, 170 + 160 * k, 200 + 110 * k);
+        g.drawString("PT CONTOH", 1720, 100 + 150 * k);
+      }
+    });
+    Grid grid = find(page, 200, 0.18).get(0);
+    assertTrue(grid.rows >= 3 && grid.cols >= 3 && grid.slots.stream().filter(s -> !s.empty()).count() >= 8,
+        "sekilas memang mirip tabel");
+    assertTrue(grid.drawing(200));
   }
 
   /** Lampiran BAPP sering tidak punya garis di antara baris datanya. */

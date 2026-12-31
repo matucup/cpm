@@ -35,6 +35,8 @@ public final class Headings {
   private static final Pattern VOLUME = word("VOLUME|VOL|QTY|QUANTITY|KUANTITAS|JUMLAH|JML|UNIT TERPASANG");
   private static final Pattern WEIGHT = word("BOBOT|WEIGHT|WF|WEIGHT FACTOR");
   private static final Pattern PROGRESS = word("PROGRES|PROGRESS|KEMAJUAN|PRESTASI|REALISASI|PENYELESAIAN|CAPAIAN|FISIK|COMPLETION|SELESAI");
+  /** "Terhadap kontrak" di bawah "bulan ini": persentase, walaupun kata progres atau tanda % tidak disebut. */
+  private static final Pattern RELATIVE = word("(TERHADAP|THD) (KONTRAK|BAGIAN|ITEM|TOTAL|KESELURUHAN|SEKSI|SUB PEKERJAAN)");
   private static final Pattern PERCENT = Pattern.compile("%|\\b(PERSEN|PERSENTASE|PROSENTASE|PERCENTAGE)\\b");
 
   private static final Pattern BY_ITEM = word("SUB BOQ|PARSIAL|PARTIAL|PER SCOPE|PER ITEM|TERHADAP (ITEM|VOLUME|PEKERJAAN)|THD (ITEM|VOLUME|VOL)|PENYELESAIAN"
@@ -109,7 +111,7 @@ public final class Headings {
       return new Role(Measure.WEIGHT, Period.NONE, BY_SECTION.matcher(path).find() ? Basis.SECTION : Basis.CONTRACT,
           variant, part);
     }
-    if (weight || progress || percent) {
+    if (weight || progress || percent || RELATIVE.matcher(leaf).find()) {
       return new Role(Measure.PROGRESS, period == Period.NONE ? Period.CUMULATIVE : period, basis(leaf, path), variant,
           part);
     }

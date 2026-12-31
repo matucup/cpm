@@ -23,6 +23,8 @@ public final class Relation {
     SUM,
     /** hasil = faktor x pembilang / penyebut */
     PRODUCT,
+    /** hasil = faktor x masukan pertama / jumlah masukan lainnya */
+    PORTION,
     /** hasil = jumlah (a x b) / faktor, untuk rata-rata tertimbang */
     WEIGHTED,
     /** hasil = jumlah (a / b) x faktor, untuk bobot yang tersirat dari progresnya */
@@ -98,6 +100,13 @@ public final class Relation {
     return new Relation(rule, row, column, target, all, Shape.PRODUCT, signs, factor, 0);
   }
 
+  /** hasil = {@code part} / jumlah {@code whole} x {@code factor}, untuk bagian yang totalnya sendiri tidak dicetak. */
+  static Relation portion(Rule rule, Row row, Column column, Cell target, double factor, Cell part, List<Cell> whole) {
+    List<Cell> all = new ArrayList<>(List.of(part));
+    all.addAll(whole);
+    return new Relation(rule, row, column, target, all, Shape.PORTION, plus(all.size()), factor, 0);
+  }
+
   /** {@code pairs} berisi a1, b1, a2, b2, dan seterusnya. */
   static Relation weighted(Rule rule, Row row, Column column, Cell target, double divisor, List<Cell> pairs) {
     return new Relation(rule, row, column, target, pairs, Shape.WEIGHTED, plus(pairs.size()), divisor, 0);
@@ -125,6 +134,13 @@ public final class Relation {
     return Math.abs(inputs.get(i).number().toDouble());
   }
 
+  /** Penyebut pada {@link Shape#PORTION}. */
+  private BigDecimal whole() {
+    BigDecimal s = BigDecimal.ZERO;
+    for (int i = 1; i < signs.length; i++) s = s.add(value(i));
+    return s;
+  }
+
   /** Nilai yang seharusnya. */
   public BigDecimal expected() {
     switch (shape) {
@@ -138,6 +154,9 @@ public final class Relation {
         for (int i = 0; i < signs.length; i++) if (signs[i] > 0) p = p.multiply(value(i));
         for (int i = 0; i < signs.length; i++) if (signs[i] < 0) p = p.divide(value(i), MC);
         return p;
+      }
+      case PORTION -> {
+        return value(0).multiply(BigDecimal.valueOf(constant)).divide(whole(), MC);
       }
       case SHARES -> {
         BigDecimal s = BigDecimal.ZERO;
@@ -202,6 +221,10 @@ public final class Relation {
         }
         return signs[i] > 0 ? e : e / (abs(i) * abs(i));
       }
+      case PORTION -> {
+        double all = Math.abs(whole().doubleValue());
+        return i == 0 ? constant / all : constant * abs(0) / (all * all);
+      }
       case SHARES -> {
         return i % 2 == 0 ? constant / abs(i + 1) : constant * abs(i - 1) / (abs(i) * abs(i));
       }
@@ -251,6 +274,11 @@ public final class Relation {
         if (now.signum() == 0 || goal.signum() == 0) return null;
         return signs[i] > 0 ? value(i).multiply(goal).divide(now, MC) : value(i).multiply(now).divide(goal, MC);
       }
+      case PORTION -> {
+        if (now.signum() == 0 || goal.signum() == 0) return null;
+        if (i == 0) return value(0).multiply(goal).divide(now, MC);
+        return value(i).add(whole().multiply(now).divide(goal, MC)).subtract(whole());
+      }
       case SHARES -> {
         // Bagian baris ini setelah dikoreksi, lalu dikembalikan menjadi pembilang atau penyebutnya.
         BigDecimal own = value(i - i % 2).divide(value(i - i % 2 + 1), MC);
@@ -299,6 +327,17 @@ public final class Relation {
         }
         if (constant == 0.01) s.append(" ÷ 100");
         else if (constant != 1) s.append(" × ").append(plain(constant));
+      }
+      case PORTION -> {
+        s.append(write.apply(inputs.get(0))).append(" ÷ (").append(write.apply(inputs.get(1)));
+        for (int i = 2; i < signs.length; i++) {
+          if (signs.length > 7 && i == 4) {
+            s.append(" + … (").append(signs.length - 1).append(" angka)");
+            break;
+          }
+          s.append(" + ").append(write.apply(inputs.get(i)));
+        }
+        s.append(") × ").append(plain(constant));
       }
       default -> {
         for (int i = 0; i + 1 < signs.length; i += 2) {

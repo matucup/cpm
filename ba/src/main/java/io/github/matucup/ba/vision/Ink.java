@@ -10,9 +10,15 @@ import java.util.List;
  * terbaca.
  */
 public final class Ink {
+  /** Seberapa jauh garis pudar harus lebih gelap daripada kedua sisinya, dalam persen. */
+  private static final int FAINT = 7;
+
   public final int w;
   public final int h;
   final boolean[] on;
+  /** Gambar asalnya, untuk mencari garis yang terlalu pudar bagi ambang tulisan; null bila tidak ada. */
+  private Gray source;
+  private int window;
 
   Ink(int w, int h) {
     this.w = w;
@@ -37,6 +43,8 @@ public final class Ink {
       }
     }
     Ink out = new Ink(w, h);
+    out.source = g;
+    out.window = window;
     int half = Math.max(1, window / 2);
     long keep = Math.round((1 - contrast) * 1024);
     for (int y = 0; y < h; y++) {
@@ -55,6 +63,37 @@ public final class Ink {
 
   public boolean at(int x, int y) {
     return x >= 0 && y >= 0 && x < w && y < h && on[y * w + x];
+  }
+
+  /**
+   * Tinta ditambah garis tipis yang pudar. Garis tabel hasil fotokopi sering lebih muda daripada tulisannya, tetapi tetap
+   * lebih gelap daripada kertas persis di kedua sisinya, dan perbandingan sedekat itu tidak terganggu bayangan pindaian.
+   *
+   * @param across true untuk garis mendatar, false untuk garis tegak
+   */
+  Ink withFaintRules(boolean across) {
+    Ink out = new Ink(w, h);
+    System.arraycopy(on, 0, out.on, 0, on.length);
+    if (source == null) return out;
+    int side = Math.max(2, (window + 4) / 8);
+    // Sepanjang garis dan melintang garis, dalam indeks piksel.
+    int along = across ? 1 : w;
+    int cross = across ? w : 1;
+    byte[] px = source.px;
+    for (int y = across ? side : 1; y < h - (across ? side : 1); y++) {
+      for (int x = across ? 1 : side; x < w - (across ? 1 : side); x++) {
+        int i = y * w + x;
+        if (out.on[i]) continue;
+        int here = sum(px, i, along);
+        int edge = Math.min(sum(px, i - side * cross, along), sum(px, i + side * cross, along));
+        if ((edge - here) * 100 > FAINT * edge) out.on[i] = true;
+      }
+    }
+    return out;
+  }
+
+  private static int sum(byte[] px, int i, int step) {
+    return (px[i - step] & 0xFF) + (px[i] & 0xFF) + (px[i + step] & 0xFF);
   }
 
   Ink transposed() {
@@ -136,7 +175,7 @@ public final class Ink {
     List<Box> out = new ArrayList<>();
     for (int[] s : spans) {
       Box line = bounds(new Box(b.x0(), b.y0() + s[0], b.x1(), b.y0() + s[1]));
-      if (line != null && !speck(line, dpi)) out.add(line);
+      if (line != null && !speck(line, b, dpi)) out.add(line);
     }
     return out;
   }
@@ -158,13 +197,21 @@ public final class Ink {
   }
 
   /** Bintik kotoran: terlalu kecil untuk sebuah angka, dan bukan pula tanda strip. */
-  private boolean speck(Box line, int dpi) {
+  private boolean speck(Box line, Box cell, int dpi) {
     double inch = 1.0 / dpi;
-    double tall = line.height() * inch;
+    boolean glyph = line.height() * inch >= 0.025 && count(line) * inch * inch >= 0.0002;
     double wide = line.width() * inch;
-    boolean glyph = tall >= 0.025 && count(line) * inch * inch >= 0.0002;
-    boolean dash = wide >= 0.018 && wide <= 0.35 && tall <= 0.025 && count(line) >= 0.45 * line.width() * line.height()
-        && line.width() >= 1.6 * line.height();
+    // Sisa garis tabel juga pipih, tetapi menempel di tepi sel. Strip selalu setinggi pertengahan huruf.
+    boolean inside = Math.min(line.cy() - cell.y0(), cell.y1() - line.cy()) * inch >= 0.013;
+    // Strip pada pindaian yang miring dan buram nyaris kotak; letaknya di tengah sel membedakannya dari kotoran.
+    boolean centred = Math.abs(line.cy() - cell.cy()) <= 0.2 * cell.height();
+    boolean dash = inside && flat(line, dpi) && wide >= 0.018 && wide <= 0.35
+        && count(line) >= 0.45 * line.width() * line.height() && line.width() >= (centred ? 1.2 : 1.6) * line.height();
     return !glyph && !dash;
+  }
+
+  /** Apakah goresan ini terlalu pipih untuk sebuah huruf. Yang sepipih ini di dalam sel selalu tanda strip. */
+  public static boolean flat(Box line, int dpi) {
+    return line.height() <= 0.025 * dpi && line.width() >= 1.2 * line.height();
   }
 }

@@ -5,6 +5,7 @@ import io.github.matucup.ba.table.Box;
 import io.github.matucup.ba.vision.Gray;
 import io.github.matucup.ba.vision.Grid.Slot;
 import io.github.matucup.ba.vision.Grid;
+import io.github.matucup.ba.vision.Ink;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -55,9 +56,17 @@ public final class GridReader {
     Arrays.fill(out, "");
     int split = split(grid);
     List<Integer> loose = new ArrayList<>();
+    int dashes = 0;
     for (int i = 0; i < grid.slots.size(); i++) {
-      if (grid.slots.get(i).c0() < split && !grid.slots.get(i).empty()) loose.add(i);
+      Slot s = grid.slots.get(i);
+      if (dash(s)) {
+        out[i] = "-";
+        dashes++;
+      } else if (s.c0() < split && !s.empty()) {
+        loose.add(i);
+      }
     }
+    if (dashes > 0) progress.accept(dashes);
     loose.addAll(strips(grid, split, out));
     loose.sort(null);
     for (int i = 0; i < loose.size(); i += SHEET) {
@@ -70,16 +79,25 @@ public final class GridReader {
   }
 
   /**
-   * Batas antara kolom nomor dan uraian di kiri dengan kolom angka di kanan. Pada baris yang penuh angka, model kecil
-   * cenderung melewatkan uraiannya atau mengulang-ulangnya, jadi uraian dibaca sel demi sel dan hanya angkanya yang
-   * dibaca per baris.
+   * Batas antara kolom nomor, uraian, dan satuan di kiri dengan kolom angka di kanan. Pada baris yang penuh angka, model
+   * kecil cenderung melewatkan uraian dan satuannya atau mengulang-ulangnya, jadi keduanya dibaca sel demi sel dan hanya
+   * angkanya yang dibaca per baris.
    */
-  private static int split(Grid grid) {
+  private int split(Grid grid) {
     int[] width = new int[grid.cols];
     for (Slot s : grid.slots) if (s.c1() == s.c0() + 1) width[s.c0()] = Math.max(width[s.c0()], s.box().width());
     int widest = 0;
     for (int c = 0; c < (grid.cols + 1) / 2; c++) if (width[c] > width[widest]) widest = c;
-    return widest + 1;
+    int from = widest + 1;
+    while (from <= widest + 2 && from < grid.cols - 1 && brief(grid, from)) from++;
+    return from;
+  }
+
+  /** Kolom yang isinya umumnya hanya beberapa huruf: "Lot", "m3", "1". */
+  private boolean brief(Grid grid, int column) {
+    double[] ink = grid.slots.stream().filter(s -> s.c0() == column && s.c1() == column + 1 && !s.empty() && !dash(s))
+        .mapToDouble(GridReader::ink).sorted().toArray();
+    return ink.length > 0 && ink[ink.length / 2] <= 2.4;
   }
 
   /** Membaca kolom angka, mulai dari kolom {@code from}. Hasilnya sel yang masih harus dibaca satu per satu. */
@@ -93,7 +111,7 @@ public final class GridReader {
       List<Integer> filled = new ArrayList<>();
       for (int i = 0; i < grid.slots.size(); i++) {
         Slot s = grid.slots.get(i);
-        if (s.r0() == r && s.c0() >= from && !s.empty()) filled.add(i);
+        if (s.r0() == r && s.c0() >= from && !s.empty() && !dash(s)) filled.add(i);
       }
       if (filled.isEmpty()) continue;
       if (irregular(grid, r)) {
@@ -117,6 +135,14 @@ public final class GridReader {
     return loose;
   }
 
+  /**
+   * Tanda strip, yang di lampiran berarti nol. Bentuknya cukup dikenali tanpa Qwen, dan memang harus begitu: di baris
+   * yang penuh strip, model kecil melewatkan sebagian atau mengulang-ulangnya tanpa henti.
+   */
+  boolean dash(Slot s) {
+    return s.lines().size() == 1 && Ink.flat(s.lines().get(0), dpi);
+  }
+
   /** Bagian baris yang dikirim ke model: dari sel terisi pertama sampai terakhir. */
   private Box strip(Grid grid, List<Integer> row) {
     Box box = row.stream().map(i -> grid.slots.get(i).box()).reduce(Box::union).orElseThrow();
@@ -136,23 +162,58 @@ public final class GridReader {
     Map<Integer, String[]> answer = rows(vision.ask(prompt(rows), image(grid, rows), budget(grid, rows), cancel),
         rows.size());
     List<List<Integer>> missed = new ArrayList<>();
+    List<Integer> left = new ArrayList<>();
     double pace = pace(grid, rows, answer);
     for (int i = 0; i < rows.size(); i++) {
       List<Integer> row = rows.get(i);
-      List<String> texts = answer.containsKey(i + 1) ? align(answer.get(i + 1), row.size()) : null;
-      boolean sound = texts != null;
-      for (int k = 0; sound && k < row.size(); k++) sound = plausible(texts.get(k), grid.slots.get(row.get(k)), pace);
-      if (!sound) {
+      List<Integer> open = new ArrayList<>();
+      String[] placed = !answer.containsKey(i + 1) ? new String[row.size()]
+          : place(fields(answer.get(i + 1), row.size()), row.stream().map(grid.slots::get).toList(), pace);
+      for (int k = 0; k < placed.length; k++) if (placed[k] == null) open.add(row.get(k));
+      if (open.size() * 2 > row.size()) {
         missed.add(row);
         continue;
       }
-      for (int k = 0; k < row.size(); k++) out[row.get(k)] = texts.get(k);
-      progress.accept(row.size());
+      for (int k = 0; k < placed.length; k++) if (placed[k] != null) out[row.get(k)] = placed[k];
+      left.addAll(open);
+      progress.accept(row.size() - open.size());
     }
-    List<Integer> left = new ArrayList<>();
-    if (missed.size() > 1 && missed.size() < rows.size()) return tile(grid, missed, out);
-    missed.forEach(left::addAll);
+    if (missed.size() > 1 && missed.size() < rows.size()) left.addAll(tile(grid, missed, out));
+    else missed.forEach(left::addAll);
     return left;
+  }
+
+  /**
+   * Menempatkan jawaban ke sel-selnya. Model kecil kadang melewatkan sel. Sisanya tetap dipakai, asalkan lebar
+   * tulisannya hanya mungkin cocok dengan satu susunan.
+   *
+   * @return isi setiap sel; null untuk sel yang belum pasti
+   */
+  static String[] place(List<String> texts, List<Slot> cells, double pace) {
+    int n = texts.size();
+    int m = cells.size();
+    String[] out = new String[m];
+    if (n > m) return out;
+    // Banyaknya susunan yang mungkin untuk i jawaban pertama di j sel pertama, dan untuk sisanya.
+    double[][] before = new double[n + 1][m + 1];
+    double[][] after = new double[n + 2][m + 2];
+    boolean[][] fits = new boolean[n][m];
+    for (int i = 0; i < n; i++) {
+      for (int j = 0; j < m; j++) fits[i][j] = plausible(texts.get(i), cells.get(j), pace);
+    }
+    Arrays.fill(before[0], 1);
+    for (int i = 1; i <= n; i++) {
+      for (int j = 1; j <= m; j++) before[i][j] = before[i][j - 1] + (fits[i - 1][j - 1] ? before[i - 1][j - 1] : 0);
+    }
+    Arrays.fill(after[n], 1);
+    for (int i = n - 1; i >= 0; i--) {
+      for (int j = m - 1; j >= 0; j--) after[i][j] = after[i][j + 1] + (fits[i][j] ? after[i + 1][j + 1] : 0);
+    }
+    double all = before[n][m];
+    for (int i = 0; all > 0 && i < n; i++) {
+      for (int j = 0; j < m; j++) if (fits[i][j] && before[i][j] * after[i + 1][j + 1] == all) out[j] = texts.get(i);
+    }
+    return out;
   }
 
   /**
@@ -161,8 +222,8 @@ public final class GridReader {
   private static double pace(Grid grid, List<List<Integer>> rows, Map<Integer, String[]> answer) {
     List<Double> ratios = new ArrayList<>();
     for (int i = 0; i < rows.size(); i++) {
-      List<String> texts = answer.containsKey(i + 1) ? align(answer.get(i + 1), rows.get(i).size()) : null;
-      for (int k = 0; texts != null && k < texts.size(); k++) {
+      List<String> texts = answer.containsKey(i + 1) ? fields(answer.get(i + 1), rows.get(i).size()) : List.of();
+      for (int k = 0; texts.size() == rows.get(i).size() && k < texts.size(); k++) {
         double ink = ink(grid.slots.get(rows.get(i).get(k)));
         if (texts.get(k).length() >= 4 && ink > 0) ratios.add(units(texts.get(k)) / ink);
       }
@@ -209,9 +270,17 @@ public final class GridReader {
     return Sheet.labelled(rows.stream().map(row -> picture(grid, row)).toList());
   }
 
-  /** Gambar satu baris, dalam ukuran yang nyaman dibaca model. */
+  /** Gambar satu baris tanpa tanda stripnya, dalam ukuran yang nyaman dibaca model. */
   Gray picture(Grid grid, List<Integer> row) {
-    return legible(page.crop(strip(grid, row)), grid);
+    Box box = strip(grid, row).clamp(page.w, page.h);
+    Gray out = page.crop(box);
+    int r = grid.slots.get(row.get(0)).r0();
+    for (Slot s : grid.slots) {
+      if (s.r0() != r || !dash(s)) continue;
+      Box ink = s.lines().get(0).grow(2);
+      out.cover(new Box(ink.x0() - box.x0(), ink.y0() - box.y0(), ink.x1() - box.x0(), ink.y1() - box.y0()));
+    }
+    return legible(out, grid);
   }
 
   private static Gray legible(Gray g, Grid grid) {
@@ -257,12 +326,12 @@ public final class GridReader {
     return out;
   }
 
-  /** Mencocokkan jawaban dengan sel yang bertinta, atau null bila jumlahnya berbeda. */
-  static List<String> align(String[] fields, int expected) {
+  /** Isi yang dijawab untuk satu baris, tanpa sel kosong dan strip; strip sudah dihapus dari gambarnya. */
+  static List<String> fields(String[] raw, int expected) {
     List<String> texts = new ArrayList<>();
-    for (String f : fields) {
+    for (String f : raw) {
       String t = clean(f);
-      if (!t.isEmpty()) texts.add(t);
+      if (!t.isEmpty() && !t.matches("[-–—]")) texts.add(t);
     }
     if (texts.size() == expected - 1 && !texts.isEmpty()) {
       java.util.regex.Matcher m = MERGED.matcher(texts.get(0));
@@ -271,7 +340,7 @@ public final class GridReader {
         texts.add(1, m.group(2));
       }
     }
-    return texts.size() == expected ? texts : null;
+    return texts;
   }
 
   /** Membuang hiasan yang kadang ditambahkan model. */

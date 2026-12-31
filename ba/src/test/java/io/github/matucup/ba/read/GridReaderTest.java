@@ -3,11 +3,11 @@ package io.github.matucup.ba.read;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.matucup.ba.SampleBa;
 import io.github.matucup.ba.table.Box;
+import io.github.matucup.ba.vision.Gray;
 import io.github.matucup.ba.vision.Grid;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -58,6 +58,47 @@ public class GridReaderTest {
     assertEquals(qwen.truth(), read());
   }
 
+  /** Model kecil terjebak mengulang "- | - | -" bila stripnya ikut dikirim, jadi strip dikenali dari bentuknya. */
+  @Test void dashesNeverReachTheModel() throws Exception {
+    String[][] body = Arrays.stream(SampleBa.SCAN).map(String[]::clone).toArray(String[][]::new);
+    body[1][4] = "-";
+    for (int c = 3; c < 6; c++) body[4][c] = "-";
+    SampleBa.Layout table = SampleBa.simple(body);
+    qwen = new FakeQwen(SampleBa.scanned(table), truth(table));
+    qwen.garble = s -> {
+      assertFalse(s.contains("| -"), s);
+      return s;
+    };
+    assertEquals(qwen.truth(), read());
+    assertEquals(4, read().stream().filter("-"::equals).count());
+    assertTrue(qwen.prompts.stream().anyMatch(p -> p.contains("B1 = 4, B2 = 3")), "jumlah sel yang disebut tidak "
+        + "menghitung strip: " + qwen.prompts);
+    Gray row = new GridReader(qwen, qwen.page, qwen.dpi, new Cancel(), n -> {}).picture(qwen.grid,
+        List.of(slot(3, 2), slot(3, 3), slot(3, 5)));
+    assertEquals(3, words(row), "stripnya juga hilang dari gambar");
+  }
+
+  private int slot(int row, int col) {
+    for (int i = 0; i < qwen.grid.slots.size(); i++) {
+      if (qwen.grid.slots.get(i).r0() == row && qwen.grid.slots.get(i).c0() == col) return i;
+    }
+    throw new AssertionError(row + "," + col);
+  }
+
+  /** Banyaknya kelompok tinta yang terpisah jauh di tengah gambar sebuah baris, tanpa garis tegaknya. */
+  private static int words(Gray row) {
+    int n = 0;
+    int blank = 99;
+    for (int x = 0; x < row.w; x++) {
+      int dark = 0;
+      for (int y = row.h / 4; y < row.h * 3 / 4; y++) if (row.at(x, y) < 150) dark++;
+      if (dark >= row.h / 2 - 1) dark = 0;
+      if (dark > 0 && blank > 12) n++;
+      blank = dark > 0 ? 0 : blank + 1;
+    }
+    return n;
+  }
+
   @Test void nonsenseIsNeverAccepted() throws Exception {
     qwen.garble = s -> "Maaf, saya tidak bisa membaca gambar ini.\n| | | | | | | |";
     assertEquals(qwen.truth(), read());
@@ -74,10 +115,26 @@ public class GridReaderTest {
 
   @Test void blankFieldsAreIgnored() {
     assertEquals(List.of("1", "Galian", "2,00"),
-        GridReader.align(new String[] {" ", "1", "Galian", "", "2,00", " "}, 3));
-    assertEquals(List.of("A.2", "GROUND WIRE", "5"), GridReader.align(new String[] {"A.2 GROUND WIRE", "5"}, 3),
+        GridReader.fields(new String[] {" ", "1", "Galian", "", "-", "2,00", " "}, 3));
+    assertEquals(List.of("A.2", "GROUND WIRE", "5"), GridReader.fields(new String[] {"A.2 GROUND WIRE", "5"}, 3),
         "nomor yang menempel dipisahkan");
-    assertNull(GridReader.align(new String[] {"1", "Galian"}, 3));
+  }
+
+  /** Sel selebar {@code units} angka, dengan tinggi huruf 20 piksel. */
+  private static Grid.Slot wide(double units) {
+    return new Grid.Slot(0, 0, 1, 1, new Box(0, 0, 300, 40), List.of(new Box(10, 10, 10 + (int) (units * 15.6), 30)));
+  }
+
+  @Test void aShortAnswerIsUsedOnlyWhereItsPlaceIsCertain() {
+    List<Grid.Slot> cells = List.of(wide(2), wide(1), wide(7), wide(7), wide(12));
+    // "Lot" dan "1" terlewat: angka panjang tidak mungkin berada di kolom sependek itu.
+    assertArrayEquals(new String[] {null, null, "5,12345", "0,98765", "1.234.567,00"},
+        GridReader.place(List.of("5,12345", "0,98765", "1.234.567,00"), cells, 1));
+    // Salah satu dari dua sel yang sama lebar terlewat: tidak ada yang tahu yang mana.
+    assertArrayEquals(new String[] {null, null, null, null, "1.234.567,00"},
+        GridReader.place(List.of("5,12345", "1.234.567,00"), cells, 1));
+    assertArrayEquals(new String[5], GridReader.place(List.of("1", "2", "3", "4", "5", "6"), cells, 1));
+    assertArrayEquals(new String[5], GridReader.place(List.of(), cells, 1));
   }
 
   @Test void decorationIsRemovedButNumbersAreNot() {
@@ -102,6 +159,16 @@ public class GridReaderTest {
     Grid.Slot digit = new Grid.Slot(0, 0, 1, 1, new Box(0, 0, 60, 40), List.of(new Box(20, 10, 31, 30)));
     assertTrue(GridReader.plausible("3", digit, 1));
     assertFalse(GridReader.plausible("500", digit, 1));
+  }
+
+  @Test void endlessRepetitionIsCutShort() {
+    assertTrue(Ollama.looping("B1: 0,12345 | 0,67890 | " + "- | ".repeat(70)));
+    assertTrue(Ollama.looping("1: PEKERJAAN " + "SIPIL PEKERJAAN ".repeat(60)));
+    assertTrue(Ollama.looping("B1: 1,23456 | " + "0,11111 | 0,22222 | 0,33333 | ".repeat(14)));
+    StringBuilder zeros = new StringBuilder();
+    for (int i = 1; i <= 6; i++) zeros.append("B").append(i).append(": ").append("0,00 | ".repeat(20)).append('\n');
+    assertFalse(Ollama.looping(zeros), "baris yang seluruhnya nol itu wajar");
+    assertFalse(Ollama.looping(""));
   }
 
   @Test void ollamaAddressesAreForgiving() {

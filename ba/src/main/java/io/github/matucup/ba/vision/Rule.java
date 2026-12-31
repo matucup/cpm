@@ -68,6 +68,11 @@ final class Rule {
     return near.at(p);
   }
 
+  /** Apakah satu potongan garis yang terdeteksi utuh melewati seluruh rentang ini. */
+  boolean spans(double from, double to) {
+    return segments.stream().anyMatch(s -> s.from <= from && s.to >= to);
+  }
+
   /** Menyatukan potongan-potongan yang berada di garis yang sama. */
   static List<Rule> cluster(List<Segment> segments, double tolerance) {
     List<Segment> sorted = new ArrayList<>(segments);

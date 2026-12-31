@@ -12,6 +12,7 @@ import io.github.matucup.ba.table.Row;
 import io.github.matucup.ba.table.Table;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -28,6 +29,8 @@ final class Rulebook {
   private final List<Relation> out = new ArrayList<>();
   /** Baris total keseluruhan, tempat pembagi untuk bobot. */
   private Row grand;
+  /** Hasil {@link #nearest(Column)} per kolom. */
+  private final Map<Integer, Boolean> nearest = new HashMap<>();
 
   private Rulebook(Table t) {
     this.t = t;
@@ -271,19 +274,45 @@ final class Rulebook {
           }
         }
       }
-      case SECTION -> {
-        Column share = find(Measure.PROGRESS, r.period(), Basis.CONTRACT, r);
-        if (share == null || weight == null) return;
-        Rule rule = new Rule("seksi:" + c.index,
-            "Progres terhadap bagian = progres terhadap kontrak ÷ bobot bagiannya × 100", false);
-        for (Row row : t.rows) {
-          if (row.kind == Row.Kind.ITEM) product(rule, c, row, 100, list(at(row, share)), list(at(root(row), weight)));
-        }
-      }
+      case SECTION -> sections(c, nearest(c)).forEach(this::add);
       default -> {
         // Persentase terhadap apa belum diketahui.
       }
     }
+  }
+
+  /**
+   * "Bagian" bisa berarti pekerjaan utamanya (A, B, C) atau kelompok terdekatnya (1.1, 1.2). Lampiran tidak pernah
+   * menjelaskannya, jadi keduanya dicoba dan dipilih yang lebih banyak cocok.
+   */
+  private boolean nearest(Column c) {
+    return nearest.computeIfAbsent(c.index, k -> score(sections(c, true)) > score(sections(c, false)));
+  }
+
+  private static int score(List<Relation> relations) {
+    int score = 0;
+    for (Relation r : relations) if (!r.trivial()) score += r.verdict() == Verdict.WRONG ? -1 : 1;
+    return score;
+  }
+
+  /** Progres terhadap bagian, dengan bagian berupa kelompok terdekat atau pekerjaan utama. */
+  private List<Relation> sections(Column c, boolean nearest) {
+    Column share = find(Measure.PROGRESS, c.role.period(), Basis.CONTRACT, c.role);
+    Column weight = find(Measure.WEIGHT, Period.NONE, Basis.CONTRACT, c.role);
+    if (share == null || weight == null) return List.of();
+    Rule rule = new Rule("seksi:" + c.index,
+        "Progres terhadap bagian = progres terhadap kontrak ÷ bobot bagiannya × 100", false);
+    List<Relation> found = new ArrayList<>();
+    for (Row row : t.rows) {
+      if (row.kind != Row.Kind.ITEM || !has(row, c) || !has(row, share)) continue;
+      Row section = !nearest ? root(row) : row.children.isEmpty() && row.parent != null ? row.parent : row;
+      List<Cell> whole = effective(section, weight);
+      if (whole.stream().mapToDouble(x -> x.number().toDouble()).sum() <= 0) continue;
+      found.add(whole.size() == 1
+          ? Relation.product(rule, row, c, at(row, c), 100, list(at(row, share)), whole)
+          : Relation.portion(rule, row, c, at(row, c), 100, at(row, share), whole));
+    }
+    return found;
   }
 
   /** Progres item pada baris total adalah rata-rata yang ditimbang dengan bobot, bukan penjumlahan. */
@@ -447,6 +476,9 @@ final class Rulebook {
       if (r.children.isEmpty()) continue;
       for (Column c : t.columns) {
         if (!c.role.additive() || !t.numeric(c.index) || !has(r, c)) continue;
+        // Persentase dari kelompok yang dasarnya berbeda tidak bisa dijumlahkan.
+        if (c.role.measure() == Measure.PROGRESS && c.role.basis() == Basis.SECTION
+            && r.children.stream().anyMatch(k -> !k.children.isEmpty()) && nearest(c)) continue;
         List<Cell> in = effective(r.children, c);
         if (in.isEmpty()) continue;
         Relation sum = Relation.sum(rule, r, c, r.cell(c.index), in);

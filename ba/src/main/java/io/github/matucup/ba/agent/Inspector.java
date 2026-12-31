@@ -26,8 +26,10 @@ import io.github.matucup.ba.vision.Orientation;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.IntPredicate;
 
@@ -99,8 +101,9 @@ public final class Inspector {
       PageImage p = file.page(i);
       Pending pose = p.scanned() ? pose(i, p) : new Pending(i, 0, 0, List.of());
       Gray image = pose.upright(p.image());
-      List<Grid> grids = GridFinder.find(ink(p, image), p.dpi()).stream().map(g -> g.splitBands(p.dpi()))
+      List<Grid> framed = GridFinder.find(ink(p, image), p.dpi()).stream().map(g -> g.splitBands(p.dpi()))
           .filter(Inspector::tabular).toList();
+      List<Grid> grids = framed.stream().filter(g -> !g.drawing(p.dpi())).toList();
       Page page = new Page(p.number(), p.scanned(), image, p.dpi());
       page.tables = grids.size();
       page.cells = grids.stream().mapToInt(Inspector::filled).sum();
@@ -113,7 +116,9 @@ public final class Inspector {
       }
       if (images.isEmpty()) {
         page.state = grids.isEmpty() ? Page.State.SKIPPED : Page.State.DONE;
-        if (grids.isEmpty()) page.note = "Tidak ada tabel bergaris.";
+        if (grids.isEmpty()) {
+          page.note = framed.isEmpty() ? "Tidak ada tabel bergaris." : "Garis di halaman ini gambar, bukan tabel.";
+        }
       } else {
         scans.add(new Pending(i, pose.quarters, pose.angle, images));
       }
@@ -324,9 +329,36 @@ public final class Inspector {
     if (measure == Role.Measure.NUMBER || measure == Role.Measure.LABEL) return List.of();
     List<Cell> filled = t.rows.stream().filter(r -> r.kind != Row.Kind.OTHER).map(r -> r.cell(c.index))
         .filter(x -> x != null && !x.blank() && !Numbers.isExcelError(x.text())).toList();
-    if (t.numeric(c.index)) return filled.stream().filter(x -> x.number() == null).toList();
+    if (t.numeric(c.index)) {
+      int usual = decimals(filled);
+      return filled.stream().filter(x -> x.number() == null || usual > 0 && fractional(x)
+          && x.number().decimals() != usual).toList();
+    }
     List<Cell> numbers = filled.stream().filter(x -> x.number() != null).toList();
     return numbers.size() * 3 <= filled.size() ? numbers : List.of();
+  }
+
+  /**
+   * Jumlah desimal yang dipakai hampir semua angka di sebuah kolom, atau nol bila bercampur. Angka yang kehilangan
+   * desimal terakhirnya tidak akan ketahuan dari rumus, karena batas pembulatannya ikut melonggar.
+   */
+  private static int decimals(List<Cell> filled) {
+    Map<Integer, Integer> counts = new HashMap<>();
+    int all = 0;
+    for (Cell x : filled) {
+      if (x.number() == null || !fractional(x)) continue;
+      counts.merge(x.number().decimals(), 1, Integer::sum);
+      all++;
+    }
+    for (Map.Entry<Integer, Integer> e : counts.entrySet()) {
+      if (e.getValue() >= 5 && e.getValue() * 5 >= all * 4) return e.getKey();
+    }
+    return 0;
+  }
+
+  /** Bukan "0", "-", atau "100", yang memang lazim ditulis tanpa desimal di kolom apa pun. */
+  private static boolean fractional(Cell x) {
+    return x.number().decimals() > 0 || !x.number().isZero() && x.number().toDouble() != 100;
   }
 
   /** Dua hasil baca dianggap sama bila hanya berbeda spasi atau huruf besar. */

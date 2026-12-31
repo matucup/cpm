@@ -15,11 +15,23 @@ import java.util.TreeMap;
  * letak baris dan kolom harus pasti, karena salah kolom berarti salah hitung.
  */
 public final class GridFinder {
+  /**
+   * Bagian garis yang harus bertinta. Garis pudar dicari dengan ambang yang sangat peka, sehingga sederet huruf kecil
+   * pun mulai mirip garis; karena itu garis pudar harus nyaris tidak terputus.
+   */
+  private static final double SOLID = 0.75;
+  private static final double FAINT_SOLID = 0.92;
+
   private final Ink ink;
+  /** Tinta beserta garis pudar, terpisah untuk garis mendatar dan garis tegak. */
+  private final Ink flat;
+  private final Ink upright;
   private final int dpi;
 
   private GridFinder(Ink ink, int dpi) {
     this.ink = ink;
+    this.flat = ink.withFaintRules(true);
+    this.upright = ink.withFaintRules(false);
     this.dpi = dpi;
   }
 
@@ -33,7 +45,11 @@ public final class GridFinder {
   }
 
   private List<Grid> run() {
-    List<Frame> frames = frames(segments(ink, px(0.4)), segments(ink.transposed(), px(0.28)));
+    List<Segment> across = segments(ink, px(0.4), SOLID);
+    across.addAll(segments(flat, px(0.4), FAINT_SOLID));
+    List<Segment> down = segments(ink.transposed(), px(0.28), SOLID);
+    down.addAll(segments(upright.transposed(), px(0.28), FAINT_SOLID));
+    List<Frame> frames = frames(across, down);
     List<Skeleton> skeletons = new ArrayList<>();
     List<Frame> tables = new ArrayList<>();
     for (Frame f : frames) {
@@ -63,7 +79,7 @@ public final class GridFinder {
   private record Run(int line, int from, int to, int ink) {}
 
   /** Garis mendatar: deretan piksel bertinta yang panjang dan tipis. Untuk garis tegak, gambarnya ditranspos dulu. */
-  private List<Segment> segments(Ink g, int minLength) {
+  private List<Segment> segments(Ink g, int minLength, double solid) {
     int gap = px(0.012);
     List<Run> runs = new ArrayList<>();
     int[] rowStart = new int[g.h + 1];
@@ -75,7 +91,7 @@ public final class GridFinder {
       for (int x = 0; x < g.w; x++) {
         if (!g.on[y * g.w + x]) continue;
         if (start >= 0 && x - last - 1 > gap) {
-          add(runs, y, start, last, n, minLength);
+          add(runs, y, start, last, n, minLength, solid);
           start = -1;
         }
         if (start < 0) {
@@ -85,7 +101,7 @@ public final class GridFinder {
         last = x;
         n++;
       }
-      if (start >= 0) add(runs, y, start, last, n, minLength);
+      if (start >= 0) add(runs, y, start, last, n, minLength, solid);
     }
     rowStart[g.h] = runs.size();
 
@@ -112,9 +128,9 @@ public final class GridFinder {
     return out;
   }
 
-  private static void add(List<Run> runs, int y, int from, int to, int n, int minLength) {
+  private static void add(List<Run> runs, int y, int from, int to, int n, int minLength, double solid) {
     int length = to - from + 1;
-    if (length >= minLength && n >= 0.75 * length) runs.add(new Run(y, from, to, n));
+    if (length >= minLength && n >= solid * length) runs.add(new Run(y, from, to, n));
   }
 
   private Segment segment(List<Run> runs) {
@@ -286,25 +302,58 @@ public final class GridFinder {
 
   /**
    * Apakah garis {@code rule} benar-benar tergambar di antara dua batas. Goresan huruf bisa kebetulan berada di tempat
-   * yang sama, jadi tintanya harus lurus dan nyaris tidak terputus.
+   * yang sama, jadi tintanya harus lurus, nyaris tidak terputus, dan tidak mengambang di antara kedua batas itu.
    */
   private boolean edge(Rule rule, Rule a, Rule b, boolean across) {
-    int inset = px(0.012);
     double mid = rule.mean();
-    int from = (int) Math.round(a.at(mid)) + inset;
-    int to = (int) Math.round(b.at(mid)) - inset;
-    if (to - from < 3) return true;
+    int start = (int) Math.round(a.at(mid));
+    int end = (int) Math.round(b.at(mid));
+    if (end - start - 2 * px(0.012) < 3) return true;
+    return edge(ink, 0.7, rule, start, end, across) || edge(across ? flat : upright, FAINT_SOLID, rule, start, end, across);
+  }
+
+  private boolean edge(Ink g, double solid, Rule rule, int start, int end, boolean across) {
+    int inset = px(0.012);
+    int from = start + inset;
+    int to = end - inset;
     int reach = Math.max(2, px(0.014));
     double best = 0;
+    int offset = 0;
     for (int d = -reach; d <= reach; d++) {
       int hit = 0;
-      for (int p = from; p <= to; p++) {
-        int q = (int) Math.round(rule.at(p)) + d;
-        if (across ? ink.at(p, q) || ink.at(p, q + 1) : ink.at(q, p) || ink.at(q + 1, p)) hit++;
+      for (int p = from; p <= to; p++) if (drawn(g, rule, p, d, across)) hit++;
+      double share = hit / (double) (to - from + 1);
+      if (share > best) {
+        best = share;
+        offset = d;
       }
-      best = Math.max(best, hit / (double) (to - from + 1));
     }
-    return best >= 0.7;
+    if (best < solid) return false;
+    int touch = Math.max(1, px(0.008));
+    return rule.spans(start + touch, end - touch) || !floating(g, rule, start, end, offset, across);
+  }
+
+  private static boolean drawn(Ink g, Rule rule, int p, int offset, boolean across) {
+    int q = (int) Math.round(rule.at(p)) + offset;
+    return across ? g.at(p, q) || g.at(p, q + 1) : g.at(q, p) || g.at(q + 1, p);
+  }
+
+  /** Huruf "I" di judul gabungan bisa jatuh tepat di batas kolom; bedanya, huruf tidak menyentuh garis di ujungnya. */
+  private boolean floating(Ink g, Rule rule, int start, int end, int offset, boolean across) {
+    int gap = Math.max(2, px(0.007));
+    return gap(g, rule, start, end, 1, offset, across) >= gap && gap(g, rule, end, start, -1, offset, across) >= gap;
+  }
+
+  /** Lebar celah kosong tepat setelah garis batas di {@code from}, ke arah {@code step}. */
+  private static int gap(Ink g, Rule rule, int from, int to, int step, int offset, boolean across) {
+    int p = from;
+    while (p != to && drawn(g, rule, p, offset, across)) p += step;
+    int n = 0;
+    while (p != to && !drawn(g, rule, p, offset, across)) {
+      p += step;
+      n++;
+    }
+    return n;
   }
 
   /** Kerangka tabel yang isinya belum dilihat. */

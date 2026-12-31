@@ -25,6 +25,7 @@ import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
+import org.apache.pdfbox.pdmodel.font.FontMappers;
 import org.apache.pdfbox.pdmodel.graphics.PDXObject;
 import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
@@ -42,6 +43,10 @@ public final class PdfFile implements Closeable {
   private static final int MAX_SCAN_DPI = 300;
   /** Halaman ukuran A2 ke atas akan memakan memori sangat besar bila dirender penuh. */
   private static final double MAX_PIXELS = 30_000_000;
+
+  static {
+    FontMappers.set(new SubstituteFont());
+  }
 
   private final PDDocument document;
   private final Gray picture;

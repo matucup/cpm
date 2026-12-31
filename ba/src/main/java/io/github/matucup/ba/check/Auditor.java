@@ -395,6 +395,9 @@ public final class Auditor {
     if (main.target == cell && main.rule.id().startsWith("rata") && Reason.plainAverage(main)) {
       return "Angka ini sama dengan rata-rata biasa. Progres total harus ditimbang dengan bobot tiap pekerjaan.";
     }
+    if (main.target == cell && main.rule.id().startsWith("seksi") && added(row, cell, main.column)) {
+      return "Angka ini penjumlahan persentase rinciannya, padahal dasar persentase setiap rincian berbeda, jadi tidak bisa dijumlahkan.";
+    }
     String typing = Reason.typing(cell.number(), expected, tolerance);
     if (!typing.isEmpty()) return typing;
     if (cell.number().isZero() || cell.number().decimals() == 0) return "";
@@ -406,6 +409,21 @@ public final class Auditor {
       }
     }
     return "";
+  }
+
+  /** Apakah isi sel ini tidak lain dari jumlah baris-baris rinciannya. */
+  private static boolean added(Row row, Cell cell, Column column) {
+    double sum = 0;
+    double slack = cell.number().half();
+    int n = 0;
+    for (Row k : row.children) {
+      Num v = k.number(column.index);
+      if (v == null) continue;
+      sum += v.toDouble();
+      slack += v.half();
+      if (!v.isZero()) n++;
+    }
+    return n > 1 && Math.abs(sum - cell.number().toDouble()) <= slack + 1e-9;
   }
 
   /** Pengaruh selisih terhadap nilai kontrak. */
@@ -490,7 +508,7 @@ public final class Auditor {
       Column ceiling = r.measure() == Measure.VOLUME ? base(Measure.VOLUME, Basis.NONE, r)
           : r.measure() == Measure.PROGRESS && r.basis() == Basis.CONTRACT ? base(Measure.WEIGHT, Basis.CONTRACT, r)
           : null;
-      boolean percent = r.measure() == Measure.PROGRESS && r.basis() == Basis.ITEM;
+      boolean percent = r.measure() == Measure.PROGRESS && (r.basis() == Basis.ITEM || r.basis() == Basis.SECTION);
       if (ceiling == null && !percent) continue;
       for (Row row : t.rows) {
         Num v = row.number(c.index);

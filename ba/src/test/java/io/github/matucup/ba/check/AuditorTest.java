@@ -74,6 +74,31 @@ class AuditorTest {
     assertEquals(Role.Basis.CONTRACT, t.columns.get(6).role.basis());
   }
 
+  /** Bobot kelompok 1.1 tidak dicetak, jadi "terhadap bagian" dihitung dari jumlah bobot isinya. */
+  @Test void aSectionMayBeTheNearestGroup() {
+    String head = "NO;URAIAN;VOLUME;BOBOT KONTRAK;S/D BULAN INI / VOLUME;S/D BULAN INI / TERHADAP BAGIAN;S/D BULAN INI / TERHADAP KONTRAK";
+    String[] rows = {"1;GARDU;;80,0000;;51,2500;41,0000", "1.1;ELEKTROMEKANIKAL;;;;40,0000;20,0000",
+        "1.1.1;Serandang;1;30,0000;0,5000;30,0000;15,0000", "1.1.2;Trafo;1;20,0000;0,2500;10,0000;5,0000",
+        "1.2;SIPIL;;;;70,0000;21,0000", "1.2.1;Pondasi;1;20,0000;0,9000;60,0000;18,0000",
+        "1.2.2;Gedung;1;10,0000;0,3000;10,0000;3,0000", "2;SALURAN;;20,0000;;40,0000;8,0000",
+        "2.1;SIPIL;;;;40,0000;8,0000", "2.1.1;Pondasi tapak;1;12,0000;0,5000;30,0000;6,0000",
+        "2.1.2;Jalan kerja;1;8,0000;0,2500;10,0000;2,0000", ";GRAND TOTAL;;100,0000;;;49,0000"};
+    Audit a = audit(head, rows);
+    // Jumlah persentase di baris 1 (110) memang bukan nilai yang benar, jadi itu satu-satunya yang boleh dikeluhkan.
+    assertTrue(a.findings().isEmpty(), a.findings()::toString);
+
+    rows[0] = "1;GARDU;;80,0000;;110,0000;41,0000";
+    Finding f = only(audit(head, rows));
+    assertEquals("51,2500", f.expected());
+    assertTrue(f.reason().contains("dasar persentase"), f.reason());
+
+    rows[0] = "1;GARDU;;80,0000;;51,2500;41,0000";
+    rows[3] = "1.1.2;Trafo;1;20,0000;0,2500;12,0000;5,0000";
+    f = only(audit(head, rows));
+    assertEquals("10,0000", f.expected());
+    assertTrue(f.arithmetic().contains("5,0000 ÷ (30,0000 + 20,0000) × 100"), f.arithmetic());
+  }
+
   @Test void weightedAverageOnTheTotalRow() {
     String head = "NO;URAIAN;BOBOT (%);PROGRES (%)";
     String[] rows = {"1;Pondasi;40,00;60,00", "2;Struktur;35,00;40,00", "3;Finishing;25,00;4,00",

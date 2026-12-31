@@ -115,7 +115,7 @@ public final class FakeQwen implements Vision {
     List<Integer> out = new ArrayList<>();
     for (int i = 0; i < grid.slots.size(); i++) {
       Slot s = grid.slots.get(i);
-      if (s.r0() == r && s.c0() >= from && !s.empty()) out.add(i);
+      if (s.r0() == r && s.c0() >= from && !s.empty() && !reader.dash(s)) out.add(i);
     }
     return out;
   }
