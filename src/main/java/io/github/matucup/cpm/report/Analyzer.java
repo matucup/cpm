@@ -87,7 +87,8 @@ public final class Analyzer {
 
   private void resolveStatusDate() {
     if (options.statusDate() != null) {
-      status = Times.of(options.statusDate());
+      // Seperti di MS Project, status date berlaku sampai akhir hari itu.
+      status = Times.of(options.statusDate()) + Times.DAY - 1;
       statusSource = "override";
     } else if (Times.has(schedule.statusDate)) {
       status = schedule.statusDate;
@@ -98,7 +99,7 @@ public final class Analyzer {
       notes.add("Status date tidak diisi di file, jadi dipakai tanggal file terakhir disimpan (" + date(status)
           + "). Metrik 9, 11, 13, dan 14 bergantung pada tanggal ini; ganti bila tidak sesuai.");
     } else {
-      status = Times.of(LocalDate.now());
+      status = Times.of(LocalDate.now()) + Times.DAY - 1;
       statusSource = "today";
       notes.add("Status date tidak diisi di file, jadi dipakai tanggal hari ini. Metrik 9, 11, 13, dan 14 "
           + "bergantung pada tanggal ini; ganti bila tidak sesuai.");
@@ -196,8 +197,10 @@ public final class Analyzer {
     double span = t.elapsed ? schedule.days(schedule.calendar.work(t.start, t.finish)) : schedule.days(t.duration);
     String start = iso(logic.start(t));
     String finish = iso(logic.finish(t));
-    return new Row(t.id, t.uid, t.name, group(t), start, finish, start.equals(iso(t.start)) ? null : iso(t.start),
-        finish.equals(iso(t.finish)) ? null : iso(t.finish), forcedBy(t), round(span), t.percentComplete, t.milestone, t.critical, room(t), drivenBy(t), gain == null ? null : round(gain));
+    return new Row(t.id, t.uid, t.name, group(t), start, finish,
+        start.equals(iso(t.start)) ? null : iso(t.start), finish.equals(iso(t.finish)) ? null : iso(t.finish),
+        forcedBy(t), round(span), t.percentComplete, t.milestone, t.critical, room(t), drivenBy(t),
+        gain == null ? null : round(gain));
   }
 
   /** JSON tidak mengenal tak hingga; -1 berarti tidak tersambung. */
@@ -288,10 +291,9 @@ public final class Analyzer {
   }
 
   private String whyHidden(Task t) {
-    String slack = t.totalSlackDays == null ? "" : "MS Project menghitung slack " + days(t.totalSlackDays);
-    if (t.manual) {
-      return "Task manual. " + (slack.isEmpty() ? "Slack-nya tidak dihitung." : slack + ".");
-    }
+    if (t.totalSlackDays == null) return "MS Project tidak menyimpan slack untuk task ini.";
+    String slack = "MS Project menghitung slack " + days(t.totalSlackDays);
+    if (t.manual) return "Task manual. " + slack + ".";
     if (target.finish < schedule.finish) {
       return slack + " terhadap task yang paling akhir selesai (" + date(schedule.finish) + "), bukan terhadap "
           + ref(target) + ".";
@@ -380,7 +382,7 @@ public final class Analyzer {
   private String originText(Task t) {
     Driver.Kind kind = path.originKind(t);
     return switch (kind) {
-      case LINK -> "predecessor-nya sudah selesai";
+      case LINK -> "dilepas predecessor yang sudah berjalan atau selesai";
       case PROJECT_START -> "awal proyek";
       case IN_PROGRESS -> "sedang berjalan";
       case CONSTRAINT -> t.constraint.label + " " + date(t.constraintDate);
@@ -451,11 +453,9 @@ public final class Analyzer {
     add(out, "softdate", "Ditahan tanggal, bukan predecessor", open, this::heldByDate,
         "Start/Finish No Earlier Than lebih menentukan daripada logikanya. Bila predecessor maju, task ini tidak ikut maju.",
         "Hapus constraint yang muncul karena tanggal diketik manual; pertahankan hanya yang punya alasan nyata.");
-    add(out, "unexplained", "Tanggal tanpa sebab", open, t -> t.inNetwork() && engine.file().drivers(t).stream()
-            .anyMatch(d -> d.kind() == Driver.Kind.UNEXPLAINED)
-            ? "Mulai " + date(t.start) + ", " + days(schedule.days(engine.offset(t))) + " setelah tuntutan logikanya" : null,
-        "Mulai lebih lambat daripada tuntutan logika tanpa constraint atau leveling yang terbaca. Bisa karena assignment "
-            + "delay, atau jadwal belum dihitung ulang.",
+    add(out, "unexplained", "Tanggal tanpa sebab", open, this::unexplained,
+        "Tanggal mulainya tidak sesuai dengan predecessor, dan tidak ada constraint atau leveling yang menjelaskannya. "
+            + "Biasanya jadwal belum dihitung ulang, atau ada assignment delay.",
         "Buka di MS Project, tekan F9 (Calculate Project), simpan, lalu evaluasi ulang.");
     add(out, "nobaseline", "Tanpa baseline", anyBaseline() ? open : List.of(),
         t -> Times.has(t.baselineFinish) ? null : "Tidak ada Baseline Finish",
@@ -485,6 +485,13 @@ public final class Analyzer {
 
   private boolean anyBaseline() {
     return schedule.tasks.stream().anyMatch(t -> !t.summary && Times.has(t.baselineFinish));
+  }
+
+  private String unexplained(Task t) {
+    if (!t.inNetwork() || t.manual || engine.isMatched(t)) return null;
+    double days = schedule.days(engine.offset(t));
+    return "Mulai " + date(t.start) + ", " + days(Math.abs(days)) + (days > 0 ? " setelah" : " sebelum")
+        + " tuntutan logikanya";
   }
 
   private String dangling(Task t) {

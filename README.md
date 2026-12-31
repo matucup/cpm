@@ -31,8 +31,8 @@ menutupi keterlambatan 53 hari kerja: menurut logikanya, serah terima baru 5 Mei
 | **File JAR** | macOS, Linux, server | Java 17 atau lebih baru |
 | **Otomatis di GitHub** | Mengevaluasi setiap kali jadwal diunggah | **Repositori privat** |
 
-**Codespaces.** Klik **Code > Codespaces > Create codespace**. Aplikasi terbuka sendiri di browser setelah sekitar dua
-menit. File yang diunggah ke sana tidak masuk ke repositori.
+**Codespaces.** Klik **Code > Codespaces > Create codespace**. Aplikasi terbuka sendiri di browser; penyiapan
+pertama butuh beberapa menit. File yang diunggah ke sana tidak masuk ke repositori.
 
 **Windows.** Buka tab **Actions**, pilih *CI* yang terakhir berhasil, unduh artifact `cpm-windows`, ekstrak, lalu jalankan
 `CPM.exe`. Windows mungkin memperingatkan karena aplikasi ini tidak ditandatangani; pilih *More info > Run anyway*.

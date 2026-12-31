@@ -75,6 +75,11 @@ class SampleScheduleTest {
     assertTrue(p.rows().stream().noneMatch(row -> row.id() == 44 || row.id() == 45));
   }
 
+  @Test void typingTheSameStatusDateChangesNothing() throws Exception {
+    Report typed = report(new Options(SampleSchedule.STATUS, null, 10));
+    assertEquals(report(Options.DEFAULT).checks(), typed.checks());
+  }
+
   @Test void statusDateCanBeOverridden() throws Exception {
     Report r = report(new Options(Net.MONDAY, null, 10));
     assertEquals("override", r.project().statusSource());

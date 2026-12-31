@@ -10,7 +10,8 @@ public record Report(String generatedAt, String version, Project project, List<C
   /**
    * @param statusSource "file", "override", "saved" (tanggal file terakhir disimpan), atau "today"
    */
-  public record Project(String file, String title, String source, String start, String finish, String statusDate, String statusSource, double percentComplete, int open, int done,
+  public record Project(String file, String title, String source, String start, String finish, String statusDate,
+      String statusSource, double percentComplete, int open, int done,
       int inProgress, int milestones, int summaries, int loe, int inactive, int links, double hoursPerDay) {}
 
   public record Target(int uid, int id, String task, String finish) {}
