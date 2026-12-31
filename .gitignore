@@ -1,0 +1,11 @@
+target/
+hasil/
+korpus/
+tangkapan/
+node_modules/
+
+# Jadwal proyek biasanya rahasia. Hanya folder "jadwal" yang boleh menyimpannya, dan hanya di repositori privat.
+*.mpp
+*.mpt
+!jadwal/**/*.mpp
+!jadwal/**/*.mpt

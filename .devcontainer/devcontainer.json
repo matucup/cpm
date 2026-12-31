@@ -1,0 +1,21 @@
+// Membuka repositori ini di GitHub Codespaces langsung menjalankan aplikasinya di browser.
+{
+  "name": "CPM: evaluasi jadwal DCMA 14",
+  "image": "mcr.microsoft.com/devcontainers/java:3-21-bookworm",
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": {
+      "label": "Aplikasi CPM",
+      "onAutoForward": "openBrowser"
+    }
+  },
+  "postCreateCommand": "./mvnw -B -ntp -q -DskipTests package",
+  "postAttachCommand": {
+    "aplikasi": "java -jar target/cpm.jar web --tanpa-browser"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": ["vscjava.vscode-java-pack"]
+    }
+  }
+}
