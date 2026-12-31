@@ -233,6 +233,7 @@ public final class App {
       var audit = doc.audits().get(i);
       System.out.println("  Tabel " + (i + 1) + ": " + audit.matched() + " dari " + audit.checked()
           + " hubungan hitung cocok");
+      audit.notes().forEach(n -> System.out.println("    Catatan: " + n));
       for (Finding f : audit.findings()) {
         String expected = f.expected().isEmpty() ? ""
             : (f.kind() == Finding.Kind.LIMIT ? ", batasnya " : ", seharusnya ") + f.expected();

@@ -78,6 +78,21 @@ public class GridReaderTest {
     assertEquals(3, words(row), "stripnya juga hilang dari gambar");
   }
 
+  /** Sebaris dengan angka panjang, model kecil melewatkan "m3" atau menukarnya dengan volume di sebelahnya. */
+  @Test void unitsAreReadApartFromTheNumbers() throws Exception {
+    String[][] body = SampleBa.body(false);
+    qwen = new FakeQwen(SampleBa.scan(SampleBa.photocopy(SampleBa.digital(body), 200, 0.5, 5)),
+        truth(SampleBa.attachment(body)));
+    int[] strips = {0};
+    qwen.garble = s -> {
+      strips[0]++;
+      assertFalse(s.contains("m3") || s.contains("unit"), s);
+      return s;
+    };
+    assertEquals(qwen.truth(), read());
+    assertTrue(strips[0] > 0);
+  }
+
   private int slot(int row, int col) {
     for (int i = 0; i < qwen.grid.slots.size(); i++) {
       if (qwen.grid.slots.get(i).r0() == row && qwen.grid.slots.get(i).c0() == col) return i;

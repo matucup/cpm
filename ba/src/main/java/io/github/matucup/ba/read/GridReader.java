@@ -27,6 +27,8 @@ public final class GridReader {
   /** Sekitar 1.500 token gambar, masih di bawah batas pengecilan Ollama. */
   private static final int MAX_PIXELS = 1_500_000;
   private static final int SHEET = 20;
+  /** Pangkat pada "m²" dan "m³" terlalu kecil pada ukuran biasa, dan lebih sering benar tanpa uraian di lembar yang sama. */
+  private static final double UNIT_ZOOM = 1.4;
   /**
    * Tinggi angka yang nyaman dibaca model, dalam piksel. Lebih besar hanya memperlama, lebih kecil mulai salah baca.
    */
@@ -54,8 +56,10 @@ public final class GridReader {
   public List<String> read(Grid grid) throws BaException {
     String[] out = new String[grid.slots.size()];
     Arrays.fill(out, "");
-    int split = split(grid);
+    int label = widest(grid);
+    int split = split(grid, label);
     List<Integer> loose = new ArrayList<>();
+    List<Integer> units = new ArrayList<>();
     int dashes = 0;
     for (int i = 0; i < grid.slots.size(); i++) {
       Slot s = grid.slots.get(i);
@@ -63,19 +67,33 @@ public final class GridReader {
         out[i] = "-";
         dashes++;
       } else if (s.c0() < split && !s.empty()) {
-        loose.add(i);
+        (s.c0() > label ? units : loose).add(i);
       }
     }
     if (dashes > 0) progress.accept(dashes);
     loose.addAll(strips(grid, split, out));
     loose.sort(null);
-    for (int i = 0; i < loose.size(); i += SHEET) {
-      List<Integer> part = loose.subList(i, Math.min(loose.size(), i + SHEET));
-      List<String> texts = cells(part.stream().map(k -> crop(grid, grid.slots.get(k))).toList(), 1);
+    sheets(grid, units, UNIT_ZOOM, out);
+    sheets(grid, loose, 1, out);
+    return Arrays.asList(out);
+  }
+
+  private void sheets(Grid grid, List<Integer> slots, double zoom, String[] out) throws BaException {
+    for (int i = 0; i < slots.size(); i += SHEET) {
+      List<Integer> part = slots.subList(i, Math.min(slots.size(), i + SHEET));
+      List<String> texts = cells(part.stream().map(k -> crop(grid, grid.slots.get(k))).toList(), zoom);
       for (int k = 0; k < part.size(); k++) out[part.get(k)] = texts.get(k);
       progress.accept(part.size());
     }
-    return Arrays.asList(out);
+  }
+
+  /** Kolom uraian: yang terlebar di paruh kiri tabel. */
+  private static int widest(Grid grid) {
+    int[] width = new int[grid.cols];
+    for (Slot s : grid.slots) if (s.c1() == s.c0() + 1) width[s.c0()] = Math.max(width[s.c0()], s.box().width());
+    int widest = 0;
+    for (int c = 0; c < (grid.cols + 1) / 2; c++) if (width[c] > width[widest]) widest = c;
+    return widest;
   }
 
   /**
@@ -83,13 +101,9 @@ public final class GridReader {
    * kecil cenderung melewatkan uraian dan satuannya atau mengulang-ulangnya, jadi keduanya dibaca sel demi sel dan hanya
    * angkanya yang dibaca per baris.
    */
-  private int split(Grid grid) {
-    int[] width = new int[grid.cols];
-    for (Slot s : grid.slots) if (s.c1() == s.c0() + 1) width[s.c0()] = Math.max(width[s.c0()], s.box().width());
-    int widest = 0;
-    for (int c = 0; c < (grid.cols + 1) / 2; c++) if (width[c] > width[widest]) widest = c;
-    int from = widest + 1;
-    while (from <= widest + 2 && from < grid.cols - 1 && brief(grid, from)) from++;
+  private int split(Grid grid, int label) {
+    int from = label + 1;
+    while (from <= label + 2 && from < grid.cols - 1 && brief(grid, from)) from++;
     return from;
   }
 

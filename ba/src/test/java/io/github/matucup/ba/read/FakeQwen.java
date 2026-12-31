@@ -23,7 +23,8 @@ import java.util.function.UnaryOperator;
  * model sungguhan.
  */
 public final class FakeQwen implements Vision {
-  private static final double[] ZOOMS = {1, 1.6, 2.3};
+  /** Pembacaan pertama, pertama untuk kolom satuan, kedua, dan ketiga. */
+  private static final double[] ZOOMS = {1, 1.4, 1.6, 2.3};
 
   public final Gray page;
   public final int dpi;
@@ -131,7 +132,7 @@ public final class FakeQwen implements Vision {
           Gray p = reader.crop(grid, grid.slots.get(i)).scale(zoom);
           int row = Math.max(p.h, 30);
           if (!at(image, p, 76, y + (row - p.h) / 2)) continue;
-          out.append(++n).append(": ").append(read(i, zoom)).append('\n');
+          out.append(++n).append(": ").append(read(i, zoom == 1.4 ? 1 : zoom)).append('\n');
           y += row + 16;
           found = true;
         }

@@ -23,10 +23,13 @@ import java.util.regex.Pattern;
 /** Menurunkan semua hubungan hitung yang seharusnya berlaku di sebuah tabel, dari arti kolom dan jenjang barisnya. */
 final class Rulebook {
   private static final Pattern NAMED = Pattern.compile("(?:SUB ?-? ?TOTAL|TOTAL|JUMLAH|JML)\\s+(?:BAGIAN |PEKERJAAN |BAB )?\\(?([A-Z0-9]{1,3}(?:\\.[A-Z0-9]{1,3})*)\\)?");
+  /** Nomor yang wajar untuk baris pertama sebuah lampiran: "1", "A", "I.1", "1.1.1". */
+  private static final String BEGINNING = "(?i)(0*1|A|I)([.\\-](0*1|A|I))*";
   private static final Pattern TAX = Pattern.compile("\\bPPN\\b[^0-9]*(\\d{1,2}(?:[.,]\\d+)?)\\s*%");
 
   private final Table t;
   private final List<Relation> out = new ArrayList<>();
+  private List<String> notes = List.of();
   /** Baris total keseluruhan, tempat pembagi untuk bobot. */
   private Row grand;
   /** Hasil {@link #nearest(Column)} per kolom. */
@@ -37,7 +40,13 @@ final class Rulebook {
   }
 
   static List<Relation> build(Table t) {
+    return build(t, new ArrayList<>());
+  }
+
+  /** @param notes diisi penjelasan tentang hubungan yang sengaja tidak diuji */
+  static List<Relation> build(Table t, List<String> notes) {
     Rulebook b = new Rulebook(t);
+    b.notes = notes;
     b.totals();
     b.parents();
     for (Column c : t.columns) b.across(c);
@@ -402,16 +411,24 @@ final class Rulebook {
       String best = choose(r, sets);
       if (best == null) continue;
       Rule rule = new Rule("total", "Total = jumlah baris di atasnya", true);
+      List<Relation> sums = new ArrayList<>();
       for (Column c : t.columns) {
         if (!has(r, c)) continue;
         List<Cell> in = effective(sets.get(best), c);
         if (in.isEmpty()) continue;
         Relation sum = Relation.sum(rule, r, c, r.cell(c.index), in);
         if (summable(c)) {
-          add(sum);
+          sums.add(sum);
         } else if (stray(c) && sum.verdict() == Verdict.MATCH && !sum.trivial() && in.size() > 1) {
-          add(sum);
+          sums.add(sum);
         }
+      }
+      String first = firstNumber();
+      if (!first.matches(BEGINNING) && incomplete(sums)) {
+        notes.add("“" + r.label + "” tidak diuji. Tabel ini dimulai dari nomor " + first
+            + " dan totalnya lebih besar daripada jumlah barisnya di semua kolom, jadi baris sebelumnya tampaknya ada di halaman yang tidak ikut diperiksa.");
+      } else {
+        sums.forEach(this::add);
       }
       boolean covers = best.equals("semua") || best.equals("subtotal") || best.equals("blok")
           && block.size() == roots.size();
@@ -421,6 +438,18 @@ final class Rulebook {
       last = r;
       after.clear();
     }
+  }
+
+  private String firstNumber() {
+    return t.rows.stream().filter(r -> r.kind == Row.Kind.ITEM && !r.number.isEmpty()).map(r -> r.number).findFirst()
+        .orElse("1");
+  }
+
+  /** Semua jumlahnya kurang dari total yang tertulis: ciri baris yang hilang, bukan salah hitung di satu kolom. */
+  private static boolean incomplete(List<Relation> sums) {
+    List<Relation> telling = sums.stream().filter(s -> !s.trivial()).toList();
+    return !telling.isEmpty() && telling.stream().allMatch(s -> s.verdict() == Verdict.WRONG
+        && s.expected().abs().compareTo(s.actual().abs()) < 0);
   }
 
   /** Baris mana yang dijumlahkan oleh sebuah total: pilih susunan yang paling banyak cocok di semua kolom. */

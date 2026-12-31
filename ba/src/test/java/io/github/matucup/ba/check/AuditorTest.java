@@ -121,6 +121,25 @@ class AuditorTest {
     assertEquals(5, a.checked());
   }
 
+  /** Pengguna boleh memeriksa sebagian halaman saja; totalnya tidak boleh dituduh salah karena itu. */
+  @Test void aTotalWhoseRowsAreOnOtherPagesIsNotBlamed() {
+    String[] rows = {"2.2;SIPIL;;;", "2.2.1;Pondasi;12,0000;3,0000;1,0000", "2.2.2;Jalan kerja;8,0000;2,0000;0,5000",
+        ";GRAND TOTAL;100,0000;45,0000;6,0000"};
+    String head = "NO;URAIAN;BOBOT KONTRAK (%);PROGRES S/D BULAN LALU (%);PROGRES BULAN INI (%)";
+    Audit a = audit(head, rows);
+    assertTrue(a.findings().isEmpty(), a.findings()::toString);
+    assertTrue(a.notes().stream().anyMatch(n -> n.contains("dimulai dari nomor 2.2")), a.notes()::toString);
+
+    // Tabel yang utuh tidak mendapat keringanan itu.
+    rows[0] = "1;SIPIL;;;";
+    rows[1] = "1.1;Pondasi;12,0000;3,0000;1,0000";
+    rows[2] = "1.2;Jalan kerja;8,0000;2,0000;0,5000";
+    assertFalse(audit(head, rows).findings().isEmpty());
+    // Begitu juga bila hanya satu kolom yang meleset.
+    String[] one = {"4;Pondasi;60,0000;3,0000;1,0000", "5;Jalan kerja;40,0000;2,0000;0,5000", ";TOTAL;100,0000;5,0000;1,9000"};
+    assertEquals("1,5000", only(audit(head, one)).expected());
+  }
+
   @Test void vatOnElevenTwelfthsSince2025() {
     String[] rows = {"1;Galian;4.000.000,00", "2;Urugan;8.000.000,00", ";JUMLAH;12.000.000,00", ";PPN 12%;1.320.000,00",
         ";TOTAL;13.320.000,00"};

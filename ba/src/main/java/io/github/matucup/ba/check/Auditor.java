@@ -120,7 +120,7 @@ public final class Auditor {
   // ---------------------------------------------------------------- pemeriksaan
 
   private Audit audit() {
-    List<Relation> relations = screen(Rulebook.build(t));
+    List<Relation> relations = screen(Rulebook.build(t, notes));
     List<Finding> findings = new ArrayList<>(broken());
     List<Relation> wrong = relations.stream().filter(r -> r.verdict() == Verdict.WRONG).toList();
     findings.addAll(blame(relations, wrong));

@@ -160,9 +160,9 @@
   // ---------------------------------------------------------------- Qwen
 
   const SIZES = {
-    'qwen3.5:2b': ['2,7 GB', 'Paling cepat, cukup untuk laptop biasa'],
-    'qwen3.5:4b': ['3,3 GB', 'Lebih teliti, sekitar 2 kali lebih lama'],
-    'qwen3.5:9b': ['6,6 GB', 'Paling teliti, butuh kartu grafis 8 GB'],
+    'qwen3.5:2b': ['2,7 GB', 'Paling cepat dan paling banyak diuji'],
+    'qwen3.5:4b': ['3,3 GB', 'Hampir 3 kali lebih lama; hasil ujinya sama dengan 2b'],
+    'qwen3.5:9b': ['6,6 GB', 'Untuk kartu grafis 8 GB ke atas; belum diuji di aplikasi ini'],
   };
 
   const checkEngine = async () => {

@@ -112,10 +112,7 @@ public final class Ollama {
     return false;
   }
 
-  /**
-   * Model terbaik di antara yang terpasang, atau null. Qwen didahulukan, lalu yang lebih besar tetapi masih wajar untuk
-   * laptop.
-   */
+  /** Model bila pengguna tidak memilih: urut menurut {@link #SUGGESTED}, lalu Qwen lain yang terkecil; atau null. */
   public static Model best(List<Model> models) {
     if (models == null) return null;
     return models.stream().filter(m -> m.vision() && m.qwen()).min(Comparator

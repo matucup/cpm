@@ -20,9 +20,9 @@ angkanya. Hasilnya bukan hanya "salah", tetapi sel mana yang salah, berapa sehar
 
 | Model | Ukuran | Kapan dipakai |
 |---|---:|---|
-| `qwen3.5:2b` | 2,7 GB | Bawaan. Laptop biasa tanpa kartu grafis |
-| `qwen3.5:4b` | 3,3 GB | Lebih teliti, tetapi sekitar dua kali lebih lama di prosesor |
-| `qwen3.5:9b` | 6,6 GB | Komputer dengan kartu grafis 8 GB ke atas |
+| `qwen3.5:2b` | 2,7 GB | Bawaan, dan yang paling banyak diuji. Laptop biasa tanpa kartu grafis |
+| `qwen3.5:4b` | 3,3 GB | Pada dua bahan uji hasilnya sama dengan `2b`, tetapi hampir tiga kali lebih lama di prosesor |
+| `qwen3.5:9b` | 6,6 GB | Untuk kartu grafis 8 GB ke atas. Belum diuji di aplikasi ini |
 
 Untuk banyak file sekaligus: `java -jar cek-ba.jar periksa BA-Juni.pdf BA-Juli.pdf --keluar hasil`.
 
