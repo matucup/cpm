@@ -95,6 +95,54 @@ jobs:
           path: keluar
           if-no-files-found: error
 
+  laptop:
+    name: Pasang di Windows dengan Qwen sungguhan
+    # Mengunduh sekitar 5 GB, jadi hanya bila diminta: tombol Run workflow, atau kata [laptop] di pesan commit.
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[laptop]')
+    needs: windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: cek-ba-windows
+          path: paket
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Siapkan browser
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install chromium
+      - name: Unduh pemasang Ollama
+        run: curl --fail --silent --show-error --location --retry 3 --output OllamaSetup.exe https://ollama.com/download/OllamaSetup.exe
+      - name: Buka aplikasi, pasang Ollama, unduh Qwen, baca contoh pindaian
+        env:
+          # Tanpa ini Git Bash mengubah /VERYSILENT menjadi alamat folder.
+          MSYS_NO_PATHCONV: 1
+        run: |
+          mkdir -p tangkapan
+          # Tanpa argumen, persis seperti diklik dua kali.
+          paket/CekBA/CekBA.exe &
+          curl --silent --fail --retry 30 --retry-delay 1 --retry-connrefused --output /dev/null http://127.0.0.1:8090/
+          node ba/e2e/sungguhan.js http://127.0.0.1:8090/ tangkapan &
+          LANGKAH=$!
+          sleep 5
+          ./OllamaSetup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+          wait $LANGKAH
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: cek-ba-pasang-di-windows
+          path: tangkapan
+
   rilis:
     name: Rilis
     if: startsWith(github.ref, 'refs/tags/ba-v')
