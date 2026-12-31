@@ -196,7 +196,9 @@
     if (!engine.running) {
       box.replaceChildren(head('off', 'Qwen belum siap'),
         h('p', { class: 'quiet' }, 'PDF digital tetap bisa diperiksa sekarang. Untuk membaca hasil pindai dan foto:'),
-        h('ol', { class: 'quiet' }, h('li', {}, 'Pasang Ollama dari ollama.com/download, lalu jalankan.'),
+        h('ol', { class: 'quiet' }, h('li', {}, 'Pasang Ollama dari ',
+            h('a', { href: 'https://ollama.com/download', target: '_blank', rel: 'noreferrer' }, 'ollama.com/download'),
+            ' (sekitar 2 GB), lalu jalankan. Tidak perlu membuat akun.'),
           h('li', {}, 'Kembali ke halaman ini. Pilihan model Qwen akan muncul sendiri.')));
       return;
     }

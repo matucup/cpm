@@ -135,7 +135,10 @@ jobs:
           node ba/e2e/sungguhan.js http://127.0.0.1:8090/ tangkapan &
           LANGKAH=$!
           sleep 5
+          powershell -ExecutionPolicy Bypass -File ba/e2e/layar.ps1 tangkapan/desktop-1-aplikasi-dibuka.png
           ./OllamaSetup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+          sleep 10
+          powershell -ExecutionPolicy Bypass -File ba/e2e/layar.ps1 tangkapan/desktop-2-ollama-terpasang.png
           wait $LANGKAH
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}

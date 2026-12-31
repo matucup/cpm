@@ -11,7 +11,8 @@ const MINUTE = 60_000;
 
 (async () => {
   const browser = await chromium.launch();
-  const page = await (await browser.newContext({ viewport: { width: 1120, height: 720 }, deviceScaleFactor: 2 })).newPage();
+  // Ruang yang tersisa di browser pada laptop 1366 x 768.
+  const page = await (await browser.newContext({ viewport: { width: 1366, height: 650 }, deviceScaleFactor: 1.5 })).newPage();
   const problems = [];
   page.on('pageerror', (e) => problems.push(String(e)));
   let from = Date.now();
@@ -33,6 +34,8 @@ const MINUTE = 60_000;
   await page.getByRole('button', { name: 'Unduh Qwen' }).click();
   await page.waitForFunction(() => /[1-9]\d?% dari berkas/.test(document.querySelector('#engine').innerText), null,
       { timeout: 5 * MINUTE });
+  // Batangnya bergerak perlahan ke posisi barunya.
+  await page.waitForTimeout(600);
   await stage('3-mengunduh-qwen', 'kemajuan unduhan terlihat');
 
   await engine('Qwen siap membaca hasil pindai', 30);
