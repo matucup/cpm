@@ -259,13 +259,13 @@ public final class GridFinder {
   private int[] merge(List<Rule> xs, List<Rule> ys, int rows, int cols) {
     int[] parent = new int[rows * cols];
     Arrays.setAll(parent, i -> i);
-    for (int r = 0; r < rows; r++) {
-      for (int c = 0; c < cols; c++) {
-        if (c + 1 < cols && !edge(xs.get(c + 1), ys.get(r), ys.get(r + 1), false)) union(parent, r * cols + c,
-            r * cols + c + 1);
-        if (r + 1 < rows && !edge(ys.get(r + 1), xs.get(c), xs.get(c + 1), true)) union(parent, r * cols + c,
-            (r + 1) * cols + c);
-      }
+    for (int c = 0; c + 1 < cols; c++) {
+      boolean[] closed = edges(xs.get(c + 1), ys, false);
+      for (int r = 0; r < rows; r++) if (!closed[r]) union(parent, r * cols + c, r * cols + c + 1);
+    }
+    for (int r = 0; r + 1 < rows; r++) {
+      boolean[] closed = edges(ys.get(r + 1), xs, true);
+      for (int c = 0; c < cols; c++) if (!closed[c]) union(parent, r * cols + c, (r + 1) * cols + c);
     }
     int[] group = new int[parent.length];
     Arrays.setAll(group, i -> root(parent, i));
@@ -298,6 +298,51 @@ public final class GridFinder {
       if (!square && i % cols > 0 && group[i - 1] == group[i]) out[i] = out[i - 1];
     }
     return out;
+  }
+
+  /** Di bagian mana saja garis {@code rule} tergambar; satu jawaban untuk setiap jarak antara dua garis silangnya. */
+  private boolean[] edges(Rule rule, List<Rule> crossing, boolean across) {
+    boolean[] out = new boolean[crossing.size() - 1];
+    double drawn = 0;
+    double all = 0;
+    for (int i = 0; i < out.length; i++) {
+      out[i] = edge(rule, crossing.get(i), crossing.get(i + 1), across);
+      double length = crossing.get(i + 1).mean() - crossing.get(i).mean();
+      all += length;
+      if (out[i]) drawn += length;
+    }
+    // Fotokopi kadang memudarkan satu garis di satu sel saja; tanpa ini dua baris data menyatu dan satu nilai hilang.
+    for (int i = 0; drawn >= 0.6 * all && i < out.length; i++) {
+      if (!out[i]) out[i] = traced(rule, crossing.get(i), crossing.get(i + 1), across);
+    }
+    return out;
+  }
+
+  /**
+   * Apakah sedikitnya separuh garisnya masih terlihat. Huruf tidak ikut terhitung: goresannya melewati tebal garis, atau
+   * jauh lebih pendek daripada sisa garis yang sebenarnya.
+   */
+  private boolean traced(Rule rule, Rule a, Rule b, boolean across) {
+    Ink g = across ? flat : upright;
+    double mid = rule.mean();
+    int from = (int) Math.round(a.at(mid)) + px(0.012);
+    int to = (int) Math.round(b.at(mid)) - px(0.012);
+    int reach = Math.max(2, px(0.014));
+    int clear = Math.max(3, px(0.02));
+    for (int d = -reach; d <= reach; d++) {
+      int hit = 0;
+      int first = -1;
+      int last = -1;
+      for (int p = from; p <= to; p++) {
+        if (!drawn(g, rule, p, d, across) || drawn(g, rule, p, d - clear, across)
+            || drawn(g, rule, p, d + clear, across)) continue;
+        hit++;
+        if (first < 0) first = p;
+        last = p;
+      }
+      if (hit >= 0.5 * (to - from + 1) && last - first >= px(0.2)) return true;
+    }
+    return false;
   }
 
   /**

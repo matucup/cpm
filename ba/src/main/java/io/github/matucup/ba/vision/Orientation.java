@@ -15,24 +15,41 @@ public final class Orientation {
 
   /** Berapa kali halaman harus diputar 90 derajat searah jarum jam supaya tabelnya tegak. */
   public static int quarters(Gray page, int dpi, double contrast) {
-    List<Grid> grids = GridFinder.find(Ink.of(page, dpi / 8, contrast), dpi);
+    List<Grid> grids = tables(GridFinder.find(Ink.of(page, dpi / 8, contrast), dpi), dpi);
     if (grids.isEmpty()) return 0;
     int turned = sideways(grids) ? 1 : 0;
     Gray upright = page.turn(turned);
     // Garis tabel ikut terhapus dari tinta saat dicari, jadi yang tersisa tinggal tulisannya.
     Ink ink = Ink.of(upright, dpi / 8, contrast);
-    int votes = 0;
-    int all = 0;
-    for (Grid g : GridFinder.find(ink, dpi)) {
+    List<Grid> found = GridFinder.find(ink, dpi);
+    int[] votes = votes(ink, tables(found, dpi));
+    if (turned == 1 && votes[0] == votes[1]) votes = votes(ink, found);
+    int up = votes[0];
+    int down = votes[1];
+    // Halaman menyamping sama mungkinnya ke kiri atau ke kanan, jadi suara terbanyak cukup. Halaman yang tampak tegak
+    // jarang sekali terbalik, jadi baru diputar bila buktinya kuat.
+    boolean flipped = turned == 1 ? down > up : down + up >= 6 && down > 3 * up;
+    return flipped ? turned + 2 : turned;
+  }
+
+  /** Goresan gambar teknik adalah petunjuk arah yang buruk; hanya dipakai bila tabelnya sendiri tidak berisi petunjuk. */
+  private static List<Grid> tables(List<Grid> grids, int dpi) {
+    return grids.stream().filter(g -> !g.drawing(dpi)).toList();
+  }
+
+  /** Banyaknya baris angka yang tampak tegak dan yang tampak terbalik. */
+  private static int[] votes(Ink ink, List<Grid> grids) {
+    int[] out = new int[2];
+    for (Grid g : grids) {
       for (Grid.Slot s : g.slots) {
         for (Box line : s.lines()) {
           int v = separators(ink, line);
-          votes += v;
-          all += Math.abs(v);
+          if (v > 0) out[0]++;
+          if (v < 0) out[1]++;
         }
       }
     }
-    return all >= 4 && votes < -0.3 * all ? turned + 2 : turned;
+    return out;
   }
 
   private static boolean sideways(List<Grid> grids) {

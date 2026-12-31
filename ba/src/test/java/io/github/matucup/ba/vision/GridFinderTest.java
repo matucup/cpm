@@ -133,21 +133,55 @@ class GridFinderTest {
     assertTrue(grid.slots.stream().allMatch(s -> s.lines().size() == 1), "sisa garis tidak dikira tulisan");
   }
 
-  @Test void anEngineeringDrawingIsNotATable() {
-    Gray page = draw(2200, 1500, g -> {
-      g.drawRect(40, 40, 2100, 1400);
-      g.drawLine(1700, 40, 1700, 1440);
-      for (int y : new int[] {200, 330, 520, 800, 1100, 1300}) g.drawLine(1700, y, 2140, y);
-      for (int x : new int[] {1790, 1900, 2040}) g.drawLine(x, 800, x, 1100);
-      for (int k = 0; k < 9; k++) {
-        g.drawLine(150 + 160 * k, 100 + 37 * k, 150 + 160 * k, 1300 - 53 * k);
-        g.drawLine(100 + 41 * k, 150 + 120 * k, 1600 - 67 * k, 150 + 120 * k);
-        g.drawLine(200 + 150 * k, 180 + 90 * k, 280 + 150 * k, 260 + 90 * k);
-        g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 16 + 9 * (k % 4)));
-        g.drawString("B" + k, 170 + 160 * k, 200 + 110 * k);
-        g.drawString("PT CONTOH", 1720, 100 + 150 * k);
-      }
+  /** Bila satu ruas garis nyaris hilang, dua baris data menyatu dan salah satu nilainya hilang diam-diam. */
+  @Test void aRuleFadingInOneCellStillSeparatesTheRows() {
+    Gray page = draw(1000, 330, g -> {
+      for (int y : new int[] {40, 90, 140, 190, 240, 290}) g.drawLine(50, y, 950, y);
+      for (int x : new int[] {50, 450, 700, 950}) g.drawLine(x, 40, x, 290);
+      g.setColor(Color.WHITE);
+      g.fillRect(455, 186, 240, 8);
+      g.setColor(new Color(212, 212, 212));
+      for (int x = 455; x < 695; x += 30) g.fillRect(x, 189, 22, 2);
+      g.setColor(Color.BLACK);
+      for (int r = 0; r < 5; r++) for (int c = 0; c < 3; c++) g.drawString("12,34", 100 + 250 * c + (c > 0 ? 130 : 0),
+          74 + 50 * r);
     });
+    Grid grid = find(page, 200, 0.18).get(0);
+    assertEquals(15, grid.slots.size());
+  }
+
+  /** Denah dengan kop gambar di kanan; keterangan sudutnya bertanda derajat, yang letaknya di atas seperti koma terbalik. */
+  private static void plan(Graphics2D g) {
+    g.drawRect(40, 40, 2100, 1400);
+    g.drawLine(1700, 40, 1700, 1440);
+    for (int y : new int[] {200, 330, 520, 800, 1100, 1300}) g.drawLine(1700, y, 2140, y);
+    for (int x : new int[] {1790, 1900, 2040}) g.drawLine(x, 800, x, 1100);
+    for (int k = 0; k < 9; k++) {
+      g.drawLine(150 + 160 * k, 100 + 37 * k, 150 + 160 * k, 1300 - 53 * k);
+      g.drawLine(100 + 41 * k, 150 + 120 * k, 1600 - 67 * k, 150 + 120 * k);
+      g.drawLine(200 + 150 * k, 180 + 90 * k, 280 + 150 * k, 260 + 90 * k);
+      g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 16 + 9 * (k % 4)));
+      g.drawString("B" + k, 170 + 160 * k, 200 + 110 * k);
+      g.drawString("PT CONTOH", 1720, 100 + 150 * k);
+      g.drawString("120°", 1950, 180 + 150 * k);
+    }
+  }
+
+  /** Lembar hitungan sering berisi satu tabel kecil di atas denah. */
+  @Test void aDrawingDoesNotTurnThePageUpsideDown() {
+    Gray page = draw(2200, 1800, g -> {
+      for (int y : new int[] {40, 90, 140}) g.drawLine(100, y, 1500, y);
+      for (int x : new int[] {100, 200, 900, 1200, 1500}) g.drawLine(x, 40, x, 140);
+      String[] text = {"NO", "URAIAN PEKERJAAN", "SATUAN", "VOLUME", "1", "Galian tanah", "m3", "1.234,50"};
+      for (int k = 0; k < 8; k++) g.drawString(text[k], new int[] {120, 220, 920, 1220}[k % 4], 74 + 50 * (k / 4));
+      g.translate(0, 200);
+      plan(g);
+    });
+    assertEquals(0, Orientation.quarters(page, 200, 0.18));
+  }
+
+  @Test void anEngineeringDrawingIsNotATable() {
+    Gray page = draw(2200, 1500, GridFinderTest::plan);
     Grid grid = find(page, 200, 0.18).get(0);
     assertTrue(grid.rows >= 3 && grid.cols >= 3 && grid.slots.stream().filter(s -> !s.empty()).count() >= 8,
         "sekilas memang mirip tabel");
