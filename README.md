@@ -35,7 +35,8 @@ menutupi keterlambatan 53 hari kerja: menurut logikanya, serah terima baru 5 Mei
 pertama butuh beberapa menit. File yang diunggah ke sana tidak masuk ke repositori.
 
 **Windows.** Buka tab **Actions**, pilih *CI* yang terakhir berhasil, unduh artifact `cpm-windows`, ekstrak, lalu jalankan
-`CPM.exe`. Windows mungkin memperingatkan karena aplikasi ini tidak ditandatangani; pilih *More info > Run anyway*.
+`CPM.exe`. Windows mungkin memperingatkan karena aplikasi ini tidak ditandatangani; pilih *More info > Run anyway*. GitHub
+menghapus artifact setelah 90 hari; buat rilis (lihat [Pengembangan](#pengembangan)) supaya unduhannya tetap ada.
 
 **File JAR.** Unduh artifact `cpm-jar` dari tempat yang sama:
 
